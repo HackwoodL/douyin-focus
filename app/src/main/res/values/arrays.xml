@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Xposed 作用域：只勾选抖音一个 App -->
+    <string-array name="xposed_scope">
+        <item>com.ss.android.ugc.aweme</item>
+    </string-array>
+</resources>
