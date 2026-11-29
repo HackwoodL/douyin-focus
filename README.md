@@ -1,4 +1,4 @@
-# 抖音信息流屏蔽（DouyinHomeHider）
+# 抖音自律（DouyinFocus）
 
 **简体中文** | [English](README_EN.md)
 

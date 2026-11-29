@@ -1,6 +1,6 @@
 # 保留 Xposed 入口类与所有公开方法，防止被改名导致 LSPosed 加载失败
--keep class io.github.douyinhomehider.HookEntry { *; }
--keep class io.github.douyinhomehider.** { *; }
+-keep class io.github.douyinfocus.HookEntry { *; }
+-keep class io.github.douyinfocus.** { *; }
 
 # 保留 Xposed API 引用（compileOnly，运行时由框架提供）
 -dontwarn de.robv.android.xposed.**

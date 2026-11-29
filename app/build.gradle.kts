@@ -19,11 +19,11 @@ val hasReleaseSigning = keystorePropsFile.exists() &&
     !keystoreProps.getProperty("keyPassword").isNullOrBlank()
 
 android {
-    namespace = "io.github.douyinhomehider"
+    namespace = "io.github.douyinfocus"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "io.github.douyinhomehider"
+        applicationId = "io.github.douyinfocus"
         minSdk = 26
         targetSdk = 35
         versionCode = 200

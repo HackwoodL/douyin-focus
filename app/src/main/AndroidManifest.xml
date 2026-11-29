@@ -12,7 +12,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.DouyinHomeHider">
+        android:theme="@style/Theme.DouyinFocus">
 
         <!-- ===================== Xposed / LSPosed 模块声明 ===================== -->
         <meta-data
@@ -58,7 +58,7 @@
         <!-- 双向配置与轻量统计桥（Binder IPC，兼容原 authority） -->
         <provider
             android:name=".ipc.BridgeProvider"
-            android:authorities="io.github.douyinhomehider.config"
+            android:authorities="io.github.douyinfocus.config"
             android:exported="true" />
     </application>
 

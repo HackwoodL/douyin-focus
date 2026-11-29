@@ -1,4 +1,4 @@
-# Douyin Feed Blocker (DouyinHomeHider)
+# DouyinFocus
 
 [简体中文](README.md) | **English**
 

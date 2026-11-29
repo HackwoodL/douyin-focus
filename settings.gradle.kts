@@ -18,5 +18,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DouyinHomeHider"
+rootProject.name = "DouyinFocus"
 include(":app")

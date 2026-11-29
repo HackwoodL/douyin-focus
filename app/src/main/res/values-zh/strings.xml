@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">抖音信息流屏蔽</string>
+    <string name="app_name">抖音自律</string>
     <string name="xposed_description">极简 AMOLED 纯黑屏蔽抖音首页信息流并彻底静音，保留搜索、私信与主页；支持限时放风、强制冷静期与 Material 3 自律面板。</string>
 </resources>
