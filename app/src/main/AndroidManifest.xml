@@ -58,7 +58,7 @@
         <!-- 双向配置与轻量统计桥（Binder IPC，兼容原 authority） -->
         <provider
             android:name=".ipc.BridgeProvider"
-            android:authorities="io.github.douyinfocus.config"
+            android:authorities="io.github.hackwoodl.douyinfocus.config"
             android:exported="true" />
     </application>
 

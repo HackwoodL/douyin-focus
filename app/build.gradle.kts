@@ -19,11 +19,11 @@ val hasReleaseSigning = keystorePropsFile.exists() &&
     !keystoreProps.getProperty("keyPassword").isNullOrBlank()
 
 android {
-    namespace = "io.github.douyinfocus"
+    namespace = "io.github.hackwoodl.douyinfocus"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "io.github.douyinfocus"
+        applicationId = "io.github.hackwoodl.douyinfocus"
         minSdk = 26
         targetSdk = 35
         versionCode = 200
