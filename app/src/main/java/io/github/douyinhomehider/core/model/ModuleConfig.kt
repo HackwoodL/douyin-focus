@@ -1,9 +1,28 @@
 package io.github.douyinhomehider.core.model
 
-enum class FloatingPillMode(val id: String, val displayName: String, val subtitle: String) {
-    LAST_MINUTE("last_minute", "仅最后 1 分钟", "平时完全无遮挡，最后 60 秒浮现极小倒计时"),
-    ALWAYS("always", "全程显示", "放风期间始终在右上角显示剩余时间，点击可提前结束"),
-    OFF("off", "不显示", "放风期间画面零悬浮，到点自动恢复黑屏");
+import java.util.Locale
+
+enum class AppLanguage(val id: String) {
+    SYSTEM("system"),
+    ZH("zh"),
+    EN("en");
+
+    fun resolveIsEnglish(systemLocale: Locale = Locale.getDefault()): Boolean = when (this) {
+        ZH -> false
+        EN -> true
+        SYSTEM -> !systemLocale.language.equals("zh", ignoreCase = true)
+    }
+
+    companion object {
+        fun fromId(id: String?): AppLanguage =
+            entries.firstOrNull { it.id == id } ?: SYSTEM
+    }
+}
+
+enum class FloatingPillMode(val id: String) {
+    LAST_MINUTE("last_minute"),
+    ALWAYS("always"),
+    OFF("off");
 
     companion object {
         fun fromId(id: String?): FloatingPillMode =
@@ -36,6 +55,7 @@ data class ModuleConfig(
     val curfewStartMinute: Int = DEFAULT_CURFEW_START_MIN,
     val curfewEndMinute: Int = DEFAULT_CURFEW_END_MIN,
 
+    val language: AppLanguage = AppLanguage.SYSTEM,
     val diagnosticEnabled: Boolean = DEFAULT_DIAGNOSTIC,
     val forceLockRequestedAtMs: Long = 0L,
     val configVersion: Long = 1L

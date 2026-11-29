@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.douyinhomehider.core.i18n.AppStrings
 import io.github.douyinhomehider.core.logic.TimeFormatter
 import io.github.douyinhomehider.core.model.BlockReason
 import io.github.douyinhomehider.core.model.GateDecision
@@ -31,7 +32,7 @@ import io.github.douyinhomehider.core.model.ModuleConfig
 
 /**
  * 与宿主内 OverlayRenderer 1:1 对应的 Compose 实时视觉预览组件：
- * - 嵌入在「规则 -> 外观」中供用户即时查看遮罩效果；
+ * - 嵌入在规则页中供用户即时查看遮罩效果；
  * - 供 Android Compose Preview 侧栏直接渲染验收。
  */
 @Composable
@@ -41,6 +42,8 @@ fun OverlayMockCard(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
+    val s = AppStrings.of(config.language)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -56,8 +59,8 @@ fun OverlayMockCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("热点  直播  关注  推荐", color = Color(0x99FFFFFF), fontSize = 11.sp)
-            Text("搜索", color = Color(0xCCFFFFFF), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Text(s.mockTopTabs, color = Color(0x99FFFFFF), fontSize = 11.sp)
+            Text(s.mockSearch, color = Color(0xCCFFFFFF), fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
 
         // 中央遮罩主体
@@ -74,12 +77,12 @@ fun OverlayMockCard(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val (badgeText, badgeBg, badgeFg, badgeStroke) = when (decision.reason) {
-                    BlockReason.READY_TO_BROWSE -> Quad("专注模式", Color(0xFF1D2E30), Color(0xFF80CBC4), Color(0x3380CBC4))
-                    BlockReason.TIMER_DISABLED -> Quad("硬核锁定", Color(0xFF1D2228), Color(0xFFB0BEC5), Color(0x2AFFFFFF))
-                    BlockReason.COOLDOWN -> Quad("冷静期锁定", Color(0xFF2E2314), Color(0xFFFFCC80), Color(0x44FFCC80))
-                    BlockReason.CURFEW -> Quad("宵禁时段", Color(0xFF281D30), Color(0xFFCE93D8), Color(0x44CE93D8))
+                    BlockReason.READY_TO_BROWSE -> Quad(s.badgeFocus, Color(0xFF1D2E30), Color(0xFF80CBC4), Color(0x3380CBC4))
+                    BlockReason.TIMER_DISABLED -> Quad(s.badgeHardcore, Color(0xFF1D2228), Color(0xFFB0BEC5), Color(0x2AFFFFFF))
+                    BlockReason.COOLDOWN -> Quad(s.badgeCooldown, Color(0xFF2E2314), Color(0xFFFFCC80), Color(0x44FFCC80))
+                    BlockReason.CURFEW -> Quad(s.badgeCurfew, Color(0xFF281D30), Color(0xFFCE93D8), Color(0x44CE93D8))
                     BlockReason.DAILY_MINUTES_EXCEEDED, BlockReason.DAILY_SESSIONS_EXCEEDED ->
-                        Quad("今日配额已满", Color(0xFF2F1B1D), Color(0xFFEF9A9A), Color(0x44EF9A9A))
+                        Quad(s.badgeQuotaFull, Color(0xFF2F1B1D), Color(0xFFEF9A9A), Color(0x44EF9A9A))
                 }
 
                 Surface(
@@ -99,7 +102,7 @@ fun OverlayMockCard(
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = "首页信息流已屏蔽",
+                    text = s.overlayTitle,
                     color = Color(0xFFF1F4F8),
                     fontSize = if (compact) 17.sp else 20.sp,
                     fontWeight = FontWeight.Medium,
@@ -109,7 +112,7 @@ fun OverlayMockCard(
                 if (config.showHint) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = config.customQuote,
+                        text = s.resolveQuote(config.customQuote),
                         color = Color(0xFF9AA3B0),
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center
@@ -118,11 +121,11 @@ fun OverlayMockCard(
 
                 if (config.showQuotaOnOverlay) {
                     val caption = buildList {
-                        if (decision.interceptedToday > 0) add("今日已拦截 ${decision.interceptedToday} 次")
+                        if (decision.interceptedToday > 0) add(s.overlayStatIntercepted(decision.interceptedToday))
                         if (config.dailyLimitEnabled) {
-                            add("今日已刷 ${decision.dailyUsedMinutes} / ${decision.dailyMaxMinutes} 分钟")
+                            add(s.overlayStatBrowsedOf(decision.dailyUsedMinutes, decision.dailyMaxMinutes))
                         } else if (decision.dailyUsedMinutes > 0) {
-                            add("今日已刷 ${decision.dailyUsedMinutes} 分钟")
+                            add(s.overlayStatBrowsed(decision.dailyUsedMinutes))
                         }
                     }.joinToString("  |  ")
                     if (caption.isNotEmpty()) {
@@ -145,33 +148,33 @@ fun OverlayMockCard(
                     Spacer(Modifier.height(18.dp))
                     val (pillText, pillBg, pillFg, pillStroke, subText) = when (decision.reason) {
                         BlockReason.READY_TO_BROWSE -> {
-                            val cd = TimeFormatter.formatDurationZh(config.cooldownMinutes)
+                            val cd = s.formatDuration(config.cooldownMinutes)
                             val cap = if (config.cooldownMinutes > 0) {
-                                "默认 ${config.defaultSessionMinutes} 分钟，结束后黑屏 $cd"
+                                s.overlayBrowseCaptionWithCooldown(config.defaultSessionMinutes, cd)
                             } else {
-                                "默认 ${config.defaultSessionMinutes} 分钟，到点自动恢复黑屏"
+                                s.overlayBrowseCaptionNoCooldown(config.defaultSessionMinutes)
                             }
-                            Penta("刷一会儿", Color(0xFF80CBC4), Color(0xFF003735), Color.Transparent, cap)
+                            Penta(s.overlayBrowseButton, Color(0xFF80CBC4), Color(0xFF003735), Color.Transparent, cap)
                         }
                         BlockReason.COOLDOWN -> Penta(
-                            "冷静期 ${TimeFormatter.formatCountdown(decision.cooldownRemainingMs)}",
+                            s.overlayCooldownButton(TimeFormatter.formatCountdown(decision.cooldownRemainingMs)),
                             Color(0xFF191D24), Color(0xFFC2C9D2), Color(0x30FFFFFF),
-                            "冷静期结束后可再次申请放风"
+                            s.overlayCooldownCaption
                         )
                         BlockReason.CURFEW -> Penta(
-                            "宵禁中（${decision.curfewWindowText ?: ""}）",
+                            s.overlayCurfewButton(decision.curfewWindowText ?: ""),
                             Color(0xFF1D1924), Color(0xFFC5B4CC), Color(0x30CE93D8),
-                            "当前处于夜间/专注宵禁时段"
+                            s.overlayCurfewCaption
                         )
                         BlockReason.DAILY_MINUTES_EXCEEDED -> Penta(
-                            "今日时长配额已用完",
+                            s.overlayDailyMinButton,
                             Color(0xFF24191B), Color(0xFFD9B0B2), Color(0x30EF9A9A),
-                            "次日 ${TimeFormatter.formatClockMinute(config.dayResetHour * 60)} 自动重置"
+                            s.overlayDailyMinCaption(TimeFormatter.formatClockMinute(config.dayResetHour * 60))
                         )
                         BlockReason.DAILY_SESSIONS_EXCEEDED -> Penta(
-                            "今日放风次数已达上限",
+                            s.overlayDailySessButton,
                             Color(0xFF24191B), Color(0xFFD9B0B2), Color(0x30EF9A9A),
-                            "今日已放风 ${decision.dailySessionsUsed} / ${decision.dailyMaxSessions} 次"
+                            s.overlayDailySessCaption(decision.dailySessionsUsed, decision.dailyMaxSessions)
                         )
                         BlockReason.TIMER_DISABLED -> Penta("", Color.Transparent, Color.Transparent, Color.Transparent, "")
                     }
@@ -204,7 +207,7 @@ fun OverlayMockCard(
                 if (config.showHint) {
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "顶部搜索、私信与个人主页照常可用",
+                        text = s.overlayFooterHint,
                         color = Color(0xFF545D6A),
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center
@@ -221,11 +224,11 @@ fun OverlayMockCard(
                 .padding(horizontal = 22.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("首页", color = Color(0xFFFFFFFF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text("朋友", color = Color(0x88FFFFFF), fontSize = 11.sp)
+            Text(s.mockNavHome, color = Color(0xFFFFFFFF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(s.mockNavFriends, color = Color(0x88FFFFFF), fontSize = 11.sp)
             Text("+", color = Color(0xCCFFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("消息", color = Color(0xCCFFFFFF), fontSize = 11.sp)
-            Text("我", color = Color(0xCCFFFFFF), fontSize = 11.sp)
+            Text(s.mockNavInbox, color = Color(0xCCFFFFFF), fontSize = 11.sp)
+            Text(s.mockNavMe, color = Color(0xCCFFFFFF), fontSize = 11.sp)
         }
     }
 }

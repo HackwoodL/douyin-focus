@@ -3,6 +3,7 @@ package io.github.douyinhomehider.ipc
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.douyinhomehider.core.logic.DisciplineEngine
+import io.github.douyinhomehider.core.model.AppLanguage
 import io.github.douyinhomehider.core.model.DailyUsageRecord
 import io.github.douyinhomehider.core.model.FloatingPillMode
 import io.github.douyinhomehider.core.model.HeartbeatInfo
@@ -49,6 +50,7 @@ class LocalStore(context: Context) {
         curfewStartMinute = configPrefs.getInt(BridgeContract.KEY_CURFEW_START_MIN, ModuleConfig.DEFAULT_CURFEW_START_MIN),
         curfewEndMinute = configPrefs.getInt(BridgeContract.KEY_CURFEW_END_MIN, ModuleConfig.DEFAULT_CURFEW_END_MIN),
 
+        language = AppLanguage.fromId(configPrefs.getString(BridgeContract.KEY_APP_LANGUAGE, null)),
         diagnosticEnabled = configPrefs.getBoolean(BridgeContract.KEY_DIAGNOSTIC, ModuleConfig.DEFAULT_DIAGNOSTIC),
         forceLockRequestedAtMs = configPrefs.getLong(BridgeContract.KEY_FORCE_LOCK_AT_MS, 0L),
         configVersion = configPrefs.getLong(BridgeContract.KEY_CONFIG_VERSION, 1L)
@@ -80,6 +82,7 @@ class LocalStore(context: Context) {
             .putBoolean(BridgeContract.KEY_CURFEW_ENABLED, clean.curfewEnabled)
             .putInt(BridgeContract.KEY_CURFEW_START_MIN, clean.curfewStartMinute)
             .putInt(BridgeContract.KEY_CURFEW_END_MIN, clean.curfewEndMinute)
+            .putString(BridgeContract.KEY_APP_LANGUAGE, clean.language.id)
             .putBoolean(BridgeContract.KEY_DIAGNOSTIC, clean.diagnosticEnabled)
             .putLong(BridgeContract.KEY_FORCE_LOCK_AT_MS, clean.forceLockRequestedAtMs)
             .putLong(BridgeContract.KEY_CONFIG_VERSION, clean.configVersion)

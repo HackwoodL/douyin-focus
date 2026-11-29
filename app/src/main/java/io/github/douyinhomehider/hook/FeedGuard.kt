@@ -15,9 +15,9 @@ import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import io.github.douyinhomehider.XLog
+import io.github.douyinhomehider.core.i18n.AppStrings
 import io.github.douyinhomehider.core.logic.DisciplineEngine
 import io.github.douyinhomehider.core.logic.FeedMatcher
-import io.github.douyinhomehider.core.logic.TimeFormatter
 import io.github.douyinhomehider.core.model.FloatingPillMode
 import io.github.douyinhomehider.core.model.GateDecision
 import io.github.douyinhomehider.core.model.ModuleConfig
@@ -273,11 +273,12 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
 
         scheduledForBrowseUntil = 0L
         ensureBrowseTimersScheduled()
-        val cdText = TimeFormatter.formatDurationZh(cfg.cooldownMinutes)
+        val s = AppStrings.of(cfg.language)
+        val cdText = s.formatDuration(cfg.cooldownMinutes)
         val msg = if (cfg.cooldownMinutes > 0) {
-            "开始放风 $granted 分钟，结束后黑屏 $cdText"
+            s.toastBrowseStartWithCooldown(granted, cdText)
         } else {
-            "开始放风 $granted 分钟"
+            s.toastBrowseStartNoCooldown(granted)
         }
         toast(context, msg)
         XLog.i("放风开始: $granted 分钟，冷静期 ${cfg.cooldownMinutes} 分钟")
@@ -285,7 +286,7 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
 
     private fun endBrowseEarly(context: Context) {
         settleAndReblack(endedEarly = true)
-        toast(context, "已提前结束放风并恢复黑屏")
+        toast(context, AppStrings.of(HostBridgeClient.config.language).toastBrowseEndedEarly)
         XLog.i("用户提前结束放风")
     }
 
@@ -364,7 +365,10 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
                 for (m in ModuleConfig.REMINDER_MINUTES) {
                     val delay = leftMs - m * 60_000L
                     if (delay > 10_000L) {
-                        val cb = Runnable { toastCurrent("抖音放风剩余 $m 分钟") }
+                        val cb = Runnable {
+                            val s = AppStrings.of(HostBridgeClient.config.language)
+                            toastCurrent(s.toastBrowseRemainingMin(m))
+                        }
                         reminderCallbacks.add(cb)
                         mainHandler.postDelayed(cb, delay)
                     }

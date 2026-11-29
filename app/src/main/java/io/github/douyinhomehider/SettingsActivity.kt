@@ -15,7 +15,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import io.github.douyinhomehider.core.i18n.AppStrings
 import io.github.douyinhomehider.core.logic.DisciplineEngine
+import io.github.douyinhomehider.core.model.AppLanguage
 import io.github.douyinhomehider.core.model.ModuleConfig
 import io.github.douyinhomehider.ipc.BridgeContract
 import io.github.douyinhomehider.ipc.LocalStore
@@ -97,18 +99,18 @@ class SettingsActivity : ComponentActivity() {
                         config = updatedCfg
                         timerSnapshot = updatedTimer
                         summary = store.readUsageSummary()
-                        Toast.makeText(this, "已提前结束放风，切回抖音即刻恢复黑屏", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, AppStrings.of(updatedCfg.language).toastEarlyEndFromApp, Toast.LENGTH_SHORT).show()
                     },
                     onToggleLauncherIconHidden = { hide ->
-                        setLauncherIconHidden(hide)
+                        setLauncherIconHidden(hide, config.language)
                         launcherHidden = isLauncherIconHidden()
                     },
                     onClearStats = {
                         store.clearStats()
                         summary = store.readUsageSummary()
-                        Toast.makeText(this, "已清空本地统计记录", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, AppStrings.of(config.language).toastStatsCleared, Toast.LENGTH_SHORT).show()
                     },
-                    onOpenDouyin = { launchDouyin() }
+                    onOpenDouyin = { launchDouyin(config.language) }
                 )
             }
         }
@@ -146,6 +148,9 @@ class SettingsActivity : ComponentActivity() {
         if (ex.containsKey(BridgeContract.KEY_DEFAULT_SESSION_MIN)) {
             cur = cur.copy(defaultSessionMinutes = ex.getInt(BridgeContract.KEY_DEFAULT_SESSION_MIN)); handled = true
         }
+        if (ex.containsKey(BridgeContract.KEY_APP_LANGUAGE)) {
+            cur = cur.copy(language = AppLanguage.fromId(ex.getString(BridgeContract.KEY_APP_LANGUAGE))); handled = true
+        }
         if (!handled) return false
         val saved = store.writeConfig(cur)
         android.util.Log.i(ModuleConfig.LOG_TAG, "control intent applied ver=${saved.configVersion} master=${saved.masterEnabled}")
@@ -161,7 +166,7 @@ class SettingsActivity : ComponentActivity() {
         false
     }
 
-    private fun setLauncherIconHidden(hidden: Boolean) {
+    private fun setLauncherIconHidden(hidden: Boolean, language: AppLanguage) {
         try {
             val state = if (hidden) {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
@@ -173,7 +178,8 @@ class SettingsActivity : ComponentActivity() {
                 state,
                 PackageManager.DONT_KILL_APP
             )
-            val msg = if (hidden) "已隐藏桌面图标，可从 LSPosed 管理器进入设置" else "已恢复桌面图标"
+            val s = AppStrings.of(language)
+            val msg = if (hidden) s.toastLauncherHidden else s.toastLauncherRestored
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         } catch (_: Throwable) {}
     }
@@ -184,13 +190,13 @@ class SettingsActivity : ComponentActivity() {
         null
     }
 
-    private fun launchDouyin() {
+    private fun launchDouyin(language: AppLanguage) {
         val intent = packageManager.getLaunchIntentForPackage(ModuleConfig.TARGET_PACKAGE)
         if (intent != null) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
         } else {
-            Toast.makeText(this, "未找到已安装的抖音客户端", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, AppStrings.of(language).toastDouyinNotFound, Toast.LENGTH_SHORT).show()
         }
     }
 }

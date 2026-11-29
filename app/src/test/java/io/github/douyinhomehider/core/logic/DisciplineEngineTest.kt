@@ -1,5 +1,7 @@
 package io.github.douyinhomehider.core.logic
 
+import io.github.douyinhomehider.core.i18n.AppStrings
+import io.github.douyinhomehider.core.model.AppLanguage
 import io.github.douyinhomehider.core.model.BlockReason
 import io.github.douyinhomehider.core.model.DailyUsageRecord
 import io.github.douyinhomehider.core.model.FloatingPillMode
@@ -176,5 +178,22 @@ class DisciplineEngineTest {
 
         val mainContainer = FeedMatcher.classify("com.ss.android.ugc.aweme.main.MainFragment", false, hasVideoMarker = true)
         assertEquals(FeedMatcher.MatchResult.NonFeed, mainContainer)
+    }
+
+    @Test
+    fun languageResolutionAndBilingualFormattingWork() {
+        assertEquals(AppLanguage.SYSTEM, defaultConfig.language)
+        assertFalse(AppLanguage.SYSTEM.resolveIsEnglish(java.util.Locale.SIMPLIFIED_CHINESE))
+        assertTrue(AppLanguage.SYSTEM.resolveIsEnglish(java.util.Locale.US))
+        assertFalse(AppLanguage.ZH.resolveIsEnglish(java.util.Locale.US))
+        assertTrue(AppLanguage.EN.resolveIsEnglish(java.util.Locale.SIMPLIFIED_CHINESE))
+
+        val en = AppStrings.of(AppLanguage.EN)
+        val zh = AppStrings.of(AppLanguage.ZH)
+        assertEquals("2h", en.formatDuration(120))
+        assertEquals("1h 30m", en.formatDuration(90))
+        assertEquals("2 小时", zh.formatDuration(120))
+        assertEquals("What did you open Douyin to search for?", en.resolveQuote(ModuleConfig.DEFAULT_QUOTE))
+        assertEquals("Stay sharp", en.resolveQuote("Stay sharp"))
     }
 }

@@ -2,6 +2,7 @@ package io.github.douyinhomehider.ipc
 
 import android.net.Uri
 import android.os.Bundle
+import io.github.douyinhomehider.core.model.AppLanguage
 import io.github.douyinhomehider.core.model.DailyUsageRecord
 import io.github.douyinhomehider.core.model.FloatingPillMode
 import io.github.douyinhomehider.core.model.ModuleConfig
@@ -41,6 +42,7 @@ object BridgeContract {
     const val KEY_CURFEW_START_MIN = "curfew_start_minute"
     const val KEY_CURFEW_END_MIN = "curfew_end_minute"
 
+    const val KEY_APP_LANGUAGE = "app_language"
     const val KEY_DIAGNOSTIC = "diagnostic"
     const val KEY_FORCE_LOCK_AT_MS = "force_lock_at_ms"
     const val KEY_CONFIG_VERSION = "config_version"
@@ -94,6 +96,7 @@ object BridgeContract {
         putInt(KEY_CURFEW_START_MIN, c.curfewStartMinute)
         putInt(KEY_CURFEW_END_MIN, c.curfewEndMinute)
 
+        putString(KEY_APP_LANGUAGE, c.language.id)
         putBoolean(KEY_DIAGNOSTIC, c.diagnosticEnabled)
         putLong(KEY_FORCE_LOCK_AT_MS, c.forceLockRequestedAtMs)
         putLong(KEY_CONFIG_VERSION, c.configVersion)
@@ -122,6 +125,7 @@ object BridgeContract {
         curfewStartMinute = b.getInt(KEY_CURFEW_START_MIN, ModuleConfig.DEFAULT_CURFEW_START_MIN),
         curfewEndMinute = b.getInt(KEY_CURFEW_END_MIN, ModuleConfig.DEFAULT_CURFEW_END_MIN),
 
+        language = AppLanguage.fromId(b.getString(KEY_APP_LANGUAGE)),
         diagnosticEnabled = b.getBoolean(KEY_DIAGNOSTIC, ModuleConfig.DEFAULT_DIAGNOSTIC),
         forceLockRequestedAtMs = b.getLong(KEY_FORCE_LOCK_AT_MS, 0L),
         configVersion = b.getLong(KEY_CONFIG_VERSION, 1L)

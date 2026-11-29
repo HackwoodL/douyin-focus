@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.os.SystemClock
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
@@ -21,7 +20,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import io.github.douyinhomehider.XLog
-import io.github.douyinhomehider.core.logic.DisciplineEngine
+import io.github.douyinhomehider.core.i18n.AppStrings
 import io.github.douyinhomehider.core.logic.TimeFormatter
 import io.github.douyinhomehider.core.model.BlockReason
 import io.github.douyinhomehider.core.model.GateDecision
@@ -29,8 +28,8 @@ import io.github.douyinhomehider.core.model.ModuleConfig
 
 /**
  * 宿主进程内的 Material 3 Dark 零依赖视觉渲染器。
- * 1:1 复刻 Compose 预览稿中的禅意黑屏遮罩、快捷时长选择弹窗（5 / 10 / 15 / 自定义）与放风微胶囊，
- * 完全基于 Android Framework 原生 View 绘制，不向抖音注入任何 Compose/AndroidX 运行时依赖。
+ * 1:1 复刻极简 AMOLED 纯黑遮罩、快捷时长选择弹窗（5 / 10 / 15 / 自定义）与放风微胶囊，
+ * 完整支持中英文热切换，不向抖音注入任何 Compose/AndroidX 运行时依赖。
  */
 class OverlayRenderer(
     private val evaluateCurrentGate: () -> GateDecision,
@@ -63,6 +62,7 @@ class OverlayRenderer(
         val d = ctx.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * d).toInt()
         fun dpf(v: Float): Float = v * d
+        val s = AppStrings.of(config.language)
 
         val overlay = FrameLayout(ctx).apply {
             tag = HookAnchors.OVERLAY_TAG
@@ -88,7 +88,7 @@ class OverlayRenderer(
 
         // 2. 主标题
         val titleView = TextView(ctx).apply {
-            text = "首页信息流已屏蔽"
+            text = s.overlayTitle
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
             setTextColor(Color.parseColor("#F1F4F8"))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -96,9 +96,9 @@ class OverlayRenderer(
         }
         contentCol.addView(titleView, wrapLp(bottomMargin = dp(10)))
 
-        // 3. 自定义自律提示语
+        // 3. 自定义自律提示语（随 showHint 开关控制）
         val quoteView = TextView(ctx).apply {
-            text = config.customQuote
+            text = s.resolveQuote(config.customQuote)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.parseColor("#9AA3B0"))
             gravity = Gravity.CENTER
@@ -145,7 +145,7 @@ class OverlayRenderer(
 
         // 7. 底部极简导航提示（随「显示提示语」开关一并隐藏）
         val footerView = TextView(ctx).apply {
-            text = "顶部搜索、私信与个人主页照常可用"
+            text = s.overlayFooterHint
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(Color.parseColor("#545D6A"))
             gravity = Gravity.CENTER
@@ -155,9 +155,12 @@ class OverlayRenderer(
 
         val holder = OverlayHolder(
             badgeView = badgeView,
+            titleView = titleView,
+            quoteView = quoteView,
             statsView = statsView,
             actionButton = actionButton,
             actionCaption = actionCaption,
+            footerView = footerView,
             density = d
         )
         overlay.setTag(TAG_HOLDER, holder)
@@ -199,43 +202,51 @@ class OverlayRenderer(
 
     private fun refreshOverlayBindings(overlay: View, config: ModuleConfig, decision: GateDecision.Block) {
         val holder = overlay.getTag(TAG_HOLDER) as? OverlayHolder ?: return
-        val statsText = buildStatsCaption(config, decision)
+        val s = AppStrings.of(config.language)
+        val statsText = buildStatsCaption(config, decision, s)
         val cooldownSec = if (decision.reason == BlockReason.COOLDOWN) {
             ((decision.cooldownRemainingMs.coerceAtLeast(0L) + 999L) / 1000L)
         } else {
             -1L
         }
-        val stateSig = "${decision.reason}|$cooldownSec|$statsText|${config.timerEnabled}|${config.showQuotaOnOverlay}|${config.defaultSessionMinutes}|${config.cooldownMinutes}|${decision.curfewWindowText}"
+        val stateSig = "${s.isEnglish}|${decision.reason}|$cooldownSec|$statsText|${config.timerEnabled}|${config.showQuotaOnOverlay}|${config.defaultSessionMinutes}|${config.cooldownMinutes}|${decision.curfewWindowText}"
         if (holder.lastStateSig == stateSig) return
         holder.lastStateSig = stateSig
         val d = holder.density
 
+        if (holder.lastIsEnglish != s.isEnglish) {
+            holder.titleView.text = s.overlayTitle
+            holder.quoteView.text = s.resolveQuote(config.customQuote)
+            holder.footerView.text = s.overlayFooterHint
+        }
+
         // 徽章样式与文案
-        if (holder.lastBadgeReason != decision.reason) {
+        if (holder.lastBadgeReason != decision.reason || holder.lastIsEnglish != s.isEnglish) {
             holder.lastBadgeReason = decision.reason
+            holder.lastIsEnglish = s.isEnglish
             when (decision.reason) {
                 BlockReason.READY_TO_BROWSE -> {
-                    holder.badgeView.text = "专注模式"
+                    holder.badgeView.text = s.badgeFocus
                     holder.badgeView.setTextColor(Color.parseColor("#80CBC4"))
                     holder.badgeView.background = roundedRect(Color.parseColor("#1D2E30"), Color.parseColor("#3380CBC4"), (1 * d).toInt(), 999f)
                 }
                 BlockReason.TIMER_DISABLED -> {
-                    holder.badgeView.text = "硬核锁定"
+                    holder.badgeView.text = s.badgeHardcore
                     holder.badgeView.setTextColor(Color.parseColor("#B0BEC5"))
                     holder.badgeView.background = roundedRect(Color.parseColor("#1D2228"), Color.parseColor("#2AFFFFFF"), (1 * d).toInt(), 999f)
                 }
                 BlockReason.COOLDOWN -> {
-                    holder.badgeView.text = "冷静期锁定"
+                    holder.badgeView.text = s.badgeCooldown
                     holder.badgeView.setTextColor(Color.parseColor("#FFCC80"))
                     holder.badgeView.background = roundedRect(Color.parseColor("#2E2314"), Color.parseColor("#44FFCC80"), (1 * d).toInt(), 999f)
                 }
                 BlockReason.CURFEW -> {
-                    holder.badgeView.text = "宵禁时段"
+                    holder.badgeView.text = s.badgeCurfew
                     holder.badgeView.setTextColor(Color.parseColor("#CE93D8"))
                     holder.badgeView.background = roundedRect(Color.parseColor("#281D30"), Color.parseColor("#44CE93D8"), (1 * d).toInt(), 999f)
                 }
                 BlockReason.DAILY_MINUTES_EXCEEDED, BlockReason.DAILY_SESSIONS_EXCEEDED -> {
-                    holder.badgeView.text = "今日配额已满"
+                    holder.badgeView.text = s.badgeQuotaFull
                     holder.badgeView.setTextColor(Color.parseColor("#EF9A9A"))
                     holder.badgeView.background = roundedRect(Color.parseColor("#2F1B1D"), Color.parseColor("#44EF9A9A"), (1 * d).toInt(), 999f)
                 }
@@ -260,7 +271,7 @@ class OverlayRenderer(
         holder.actionButton.visibility = View.VISIBLE
         when (decision.reason) {
             BlockReason.READY_TO_BROWSE -> {
-                holder.actionButton.text = "刷一会儿"
+                holder.actionButton.text = s.overlayBrowseButton
                 holder.actionButton.setTextColor(Color.parseColor("#003735"))
                 holder.actionButton.background = roundedRect(
                     fillColor = Color.parseColor("#80CBC4"),
@@ -269,16 +280,16 @@ class OverlayRenderer(
                     radiusPx = 28f * d
                 )
                 holder.actionButton.alpha = 1f
-                val cdText = TimeFormatter.formatDurationZh(config.cooldownMinutes)
+                val cdText = s.formatDuration(config.cooldownMinutes)
                 holder.actionCaption.text = if (config.cooldownMinutes > 0) {
-                    "默认 ${config.defaultSessionMinutes} 分钟，结束后黑屏 $cdText"
+                    s.overlayBrowseCaptionWithCooldown(config.defaultSessionMinutes, cdText)
                 } else {
-                    "默认 ${config.defaultSessionMinutes} 分钟，到点自动恢复黑屏"
+                    s.overlayBrowseCaptionNoCooldown(config.defaultSessionMinutes)
                 }
                 holder.actionCaption.visibility = View.VISIBLE
             }
             BlockReason.COOLDOWN -> {
-                holder.actionButton.text = "冷静期 ${TimeFormatter.formatCountdown(decision.cooldownRemainingMs)}"
+                holder.actionButton.text = s.overlayCooldownButton(TimeFormatter.formatCountdown(decision.cooldownRemainingMs))
                 holder.actionButton.setTextColor(Color.parseColor("#C2C9D2"))
                 holder.actionButton.background = roundedRect(
                     fillColor = Color.parseColor("#191D24"),
@@ -287,11 +298,11 @@ class OverlayRenderer(
                     radiusPx = 28f * d
                 )
                 holder.actionButton.alpha = 0.85f
-                holder.actionCaption.text = "冷静期结束后可再次申请放风"
+                holder.actionCaption.text = s.overlayCooldownCaption
                 holder.actionCaption.visibility = View.VISIBLE
             }
             BlockReason.CURFEW -> {
-                holder.actionButton.text = "宵禁中（${decision.curfewWindowText ?: ""}）"
+                holder.actionButton.text = s.overlayCurfewButton(decision.curfewWindowText ?: "")
                 holder.actionButton.setTextColor(Color.parseColor("#C5B4CC"))
                 holder.actionButton.background = roundedRect(
                     fillColor = Color.parseColor("#1D1924"),
@@ -300,11 +311,11 @@ class OverlayRenderer(
                     radiusPx = 28f * d
                 )
                 holder.actionButton.alpha = 0.85f
-                holder.actionCaption.text = "当前处于夜间/专注宵禁时段，暂不开放放风"
+                holder.actionCaption.text = s.overlayCurfewCaption
                 holder.actionCaption.visibility = View.VISIBLE
             }
             BlockReason.DAILY_MINUTES_EXCEEDED -> {
-                holder.actionButton.text = "今日时长配额已用完"
+                holder.actionButton.text = s.overlayDailyMinButton
                 holder.actionButton.setTextColor(Color.parseColor("#D9B0B2"))
                 holder.actionButton.background = roundedRect(
                     fillColor = Color.parseColor("#24191B"),
@@ -313,11 +324,11 @@ class OverlayRenderer(
                     radiusPx = 28f * d
                 )
                 holder.actionButton.alpha = 0.85f
-                holder.actionCaption.text = "次日 ${TimeFormatter.formatClockMinute(config.dayResetHour * 60)} 自动重置配额"
+                holder.actionCaption.text = s.overlayDailyMinCaption(TimeFormatter.formatClockMinute(config.dayResetHour * 60))
                 holder.actionCaption.visibility = View.VISIBLE
             }
             BlockReason.DAILY_SESSIONS_EXCEEDED -> {
-                holder.actionButton.text = "今日放风次数已达上限"
+                holder.actionButton.text = s.overlayDailySessButton
                 holder.actionButton.setTextColor(Color.parseColor("#D9B0B2"))
                 holder.actionButton.background = roundedRect(
                     fillColor = Color.parseColor("#24191B"),
@@ -326,7 +337,7 @@ class OverlayRenderer(
                     radiusPx = 28f * d
                 )
                 holder.actionButton.alpha = 0.85f
-                holder.actionCaption.text = "今日已放风 ${decision.dailySessionsUsed} / ${decision.dailyMaxSessions} 次"
+                holder.actionCaption.text = s.overlayDailySessCaption(decision.dailySessionsUsed, decision.dailyMaxSessions)
                 holder.actionCaption.visibility = View.VISIBLE
             }
             BlockReason.TIMER_DISABLED -> {
@@ -336,15 +347,15 @@ class OverlayRenderer(
         }
     }
 
-    private fun buildStatsCaption(config: ModuleConfig, decision: GateDecision.Block): String? {
+    private fun buildStatsCaption(config: ModuleConfig, decision: GateDecision.Block, s: AppStrings): String? {
         val parts = ArrayList<String>()
         if (decision.interceptedToday > 0) {
-            parts.add("今日已拦截 ${decision.interceptedToday} 次")
+            parts.add(s.overlayStatIntercepted(decision.interceptedToday))
         }
         if (config.dailyLimitEnabled) {
-            parts.add("今日已刷 ${decision.dailyUsedMinutes} / ${decision.dailyMaxMinutes} 分钟")
+            parts.add(s.overlayStatBrowsedOf(decision.dailyUsedMinutes, decision.dailyMaxMinutes))
         } else if (decision.dailyUsedMinutes > 0) {
-            parts.add("今日已刷 ${decision.dailyUsedMinutes} 分钟")
+            parts.add(s.overlayStatBrowsed(decision.dailyUsedMinutes))
         }
         return if (parts.isEmpty()) null else parts.joinToString("  |  ")
     }
@@ -366,24 +377,26 @@ class OverlayRenderer(
 
     private fun onActionPillClicked(view: View) {
         try {
+            val cfg = HostBridgeClient.config
+            val s = AppStrings.of(cfg.language)
             val decision = evaluateCurrentGate()
             if (decision !is GateDecision.Block) return
             when (decision.reason) {
                 BlockReason.READY_TO_BROWSE -> {
-                    showDurationPickerDialog(view.context, HostBridgeClient.config, decision)
+                    showDurationPickerDialog(view.context, cfg, decision)
                 }
                 BlockReason.COOLDOWN -> {
                     val left = TimeFormatter.formatCountdown(decision.cooldownRemainingMs)
-                    toast(view.context, "冷静期还剩 $left，先专注一会儿吧")
+                    toast(view.context, s.toastCooldownWait(left))
                 }
                 BlockReason.CURFEW -> {
-                    toast(view.context, "当前处于宵禁时段（${decision.curfewWindowText ?: ""}）")
+                    toast(view.context, s.toastCurfewActive(decision.curfewWindowText ?: ""))
                 }
                 BlockReason.DAILY_MINUTES_EXCEEDED -> {
-                    toast(view.context, "今日放风总时长已达上限")
+                    toast(view.context, s.toastDailyMinFull)
                 }
                 BlockReason.DAILY_SESSIONS_EXCEEDED -> {
-                    toast(view.context, "今日放风次数已达上限")
+                    toast(view.context, s.toastDailySessFull)
                 }
                 BlockReason.TIMER_DISABLED -> {}
             }
@@ -400,8 +413,9 @@ class OverlayRenderer(
         config: ModuleConfig,
         decision: GateDecision.Block
     ) {
+        val s = AppStrings.of(config.language)
         val act = findActivity(context) ?: run {
-            toast(context, "无法弹出窗口，请重试")
+            toast(context, s.toastDialogFailed)
             return
         }
         val d = act.resources.displayMetrics.density
@@ -429,21 +443,17 @@ class OverlayRenderer(
 
         // 标题
         card.addView(TextView(act).apply {
-            text = "想刷多久？"
+            text = s.pickerTitle
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             setTextColor(Color.parseColor("#F1F4F8"))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, wrapLp(bottomMargin = dp(6)))
 
         // 副标题说明
-        val cdLabel = TimeFormatter.formatDurationZh(config.cooldownMinutes)
-        val subtitleText = buildString {
-            append("到点自动恢复黑屏")
-            if (config.cooldownMinutes > 0) append("，结束后强制黑屏 $cdLabel")
-            if (config.dailyLimitEnabled) append("\n今日剩余额度：$allowedMax 分钟")
-        }
+        val cdLabel = if (config.cooldownMinutes > 0) s.formatDuration(config.cooldownMinutes) else null
+        val remDaily = if (config.dailyLimitEnabled) allowedMax else null
         card.addView(TextView(act).apply {
-            text = subtitleText
+            text = s.pickerSubtitle(cdLabel, remDaily)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.parseColor("#9AA3B0"))
             setLineSpacing(dpf(3f), 1f)
@@ -481,7 +491,7 @@ class OverlayRenderer(
             minWidth = dp(64)
         }
 
-        val chipViews = ArrayList<Pair<Int?, TextView>>() // null 表示“自定义”
+        val chipViews = ArrayList<Pair<Int?, TextView>>()
 
         fun refreshChips() {
             for ((mins, tv) in chipViews) {
@@ -511,7 +521,7 @@ class OverlayRenderer(
         }
 
         val options: List<Pair<Int?, String>> =
-            ModuleConfig.QUICK_DURATIONS_MIN.map { it to "${it}分" } + (null to "自定义")
+            ModuleConfig.QUICK_DURATIONS_MIN.map { it to s.pickerQuickChip(it) } + (null to s.pickerCustomChip)
 
         options.forEachIndexed { idx, (mins, label) ->
             val chip = TextView(act).apply {
@@ -563,7 +573,7 @@ class OverlayRenderer(
         customContainer.addView(makeStepper("-", -1))
         customContainer.addView(customEdit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         customContainer.addView(TextView(act).apply {
-            text = "分钟"
+            text = s.pickerCustomUnit
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.parseColor("#8D96A3"))
             setPadding(0, 0, dp(10), 0)
@@ -581,7 +591,7 @@ class OverlayRenderer(
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
         }
         val cancelBtn = TextView(act).apply {
-            text = "暂不刷"
+            text = s.pickerCancel
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.parseColor("#9AA3B0"))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -589,7 +599,7 @@ class OverlayRenderer(
             setOnClickListener { dialog.dismiss() }
         }
         val startBtn = TextView(act).apply {
-            text = "开始放风"
+            text = s.pickerStart
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.parseColor("#003735"))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -632,6 +642,7 @@ class OverlayRenderer(
         val decor = (try { act.window?.decorView } catch (_: Throwable) { null }) as? ViewGroup ?: return
         try {
             val d = act.resources.displayMetrics.density
+            val s = AppStrings.of(HostBridgeClient.config.language)
             var tv = floatingPill
             if (tv == null || tv.parent !== decor) {
                 (tv?.parent as? ViewGroup)?.removeView(tv)
@@ -650,7 +661,6 @@ class OverlayRenderer(
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP or Gravity.END
                 ).apply {
-                    // 避开状态栏与抖音顶部 Tab/搜索栏（约 52dp），落在其正下方安全区
                     topMargin = statusBarH + (d * 56).toInt()
                     rightMargin = (d * 12).toInt()
                 }
@@ -660,7 +670,7 @@ class OverlayRenderer(
 
             if (isFinalCountdown) {
                 val sec = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
-                tv.text = "即将黑屏 ${sec}s"
+                tv.text = s.pillFinalCountdown(sec)
                 tv.setTextColor(Color.parseColor("#FFE0B2"))
                 tv.background = roundedRect(
                     fillColor = Color.parseColor("#D95C2B00"),
@@ -670,7 +680,7 @@ class OverlayRenderer(
                 )
             } else if (remainingMs <= ModuleConfig.LAST_MINUTE_PILL_SECONDS * 1000L) {
                 val sec = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
-                tv.text = "剩 ${sec}s"
+                tv.text = s.pillLastMinute(sec)
                 tv.setTextColor(Color.parseColor("#E2E8F0"))
                 tv.background = roundedRect(
                     fillColor = Color.parseColor("#B814181F"),
@@ -679,7 +689,7 @@ class OverlayRenderer(
                     radiusPx = 16f * d
                 )
             } else {
-                tv.text = "放风 ${TimeFormatter.formatCountdown(remainingMs)}"
+                tv.text = s.pillBrowsing(TimeFormatter.formatCountdown(remainingMs))
                 tv.setTextColor(Color.parseColor("#E2E8F0"))
                 tv.background = roundedRect(
                     fillColor = Color.parseColor("#B814181F"),
@@ -704,6 +714,7 @@ class OverlayRenderer(
         fun dpf(v: Float): Float = v * d
 
         val cfg = HostBridgeClient.config
+        val s = AppStrings.of(cfg.language)
         val dialog = Dialog(act)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
@@ -718,18 +729,18 @@ class OverlayRenderer(
             setPadding(dp(22), dp(20), dp(22), dp(16))
         }
         card.addView(TextView(act).apply {
-            text = "提前结束本次放风？"
+            text = s.earlyEndDialogTitle
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTextColor(Color.parseColor("#F1F4F8"))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, wrapLp(bottomMargin = dp(8)))
 
-        val cdText = TimeFormatter.formatDurationZh(cfg.cooldownMinutes)
+        val cdText = s.formatDuration(cfg.cooldownMinutes)
         card.addView(TextView(act).apply {
             text = if (cfg.cooldownMinutes > 0) {
-                "确认后立刻恢复黑屏静音，并进入 $cdText 冷静期。"
+                s.earlyEndDialogBodyWithCooldown(cdText)
             } else {
-                "确认后立刻恢复黑屏静音。"
+                s.earlyEndDialogBodyNoCooldown
             }
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.parseColor("#9AA3B0"))
@@ -740,14 +751,14 @@ class OverlayRenderer(
             gravity = Gravity.END
         }
         val keepBtn = TextView(act).apply {
-            text = "继续刷"
+            text = s.earlyEndKeepBrowsing
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.parseColor("#9AA3B0"))
             setPadding(dp(16), dp(10), dp(16), dp(10))
             setOnClickListener { dialog.dismiss() }
         }
         val stopBtn = TextView(act).apply {
-            text = "立即锁屏"
+            text = s.earlyEndLockNow
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.parseColor("#003735"))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -801,14 +812,18 @@ class OverlayRenderer(
             }
         }
 
-    private fun wrapLp(bottomMargin: Int = 0, rightMargin: Int = 0): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            this.bottomMargin = bottomMargin
-            this.rightMargin = rightMargin
-        }
+    private fun wrapLp(
+        topMargin: Int = 0,
+        bottomMargin: Int = 0,
+        rightMargin: Int = 0
+    ): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+    ).apply {
+        this.topMargin = topMargin
+        this.bottomMargin = bottomMargin
+        this.rightMargin = rightMargin
+    }
 
     private fun toast(context: Context, msg: String) {
         try { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() } catch (_: Throwable) {}
@@ -816,15 +831,19 @@ class OverlayRenderer(
 
     private data class OverlayHolder(
         val badgeView: TextView,
+        val titleView: TextView,
+        val quoteView: TextView,
         val statsView: TextView,
         val actionButton: TextView,
         val actionCaption: TextView,
+        val footerView: TextView,
         val density: Float,
-        var lastStateSig: String = "",
-        var lastBadgeReason: BlockReason? = null
+        var lastStateSig: String? = null,
+        var lastBadgeReason: BlockReason? = null,
+        var lastIsEnglish: Boolean? = null
     )
 
     companion object {
-        private const val TAG_HOLDER = 0x0D000010
+        private const val TAG_HOLDER = 0x5EED_CAFE
     }
 }

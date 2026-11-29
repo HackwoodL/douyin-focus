@@ -39,6 +39,7 @@ import io.github.douyinhomehider.core.model.BlockReason
 import io.github.douyinhomehider.core.model.GateDecision
 import io.github.douyinhomehider.core.model.ModuleConfig
 import io.github.douyinhomehider.core.model.UsageSummary
+import io.github.douyinhomehider.ui.LocalStrings
 import io.github.douyinhomehider.ui.components.AppIcons
 
 @Composable
@@ -54,6 +55,7 @@ fun HomeTab(
     onGoRules: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalStrings.current
     val active = summary.heartbeat.isActiveRecently(nowWallMs)
 
     LazyColumn(
@@ -87,9 +89,9 @@ fun HomeTab(
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        val hostVer = summary.heartbeat.hostVersionName.ifEmpty { installedDouyinVersion ?: "未检测到" }
+                        val hostVer = summary.heartbeat.hostVersionName.ifEmpty { installedDouyinVersion ?: s.notDetected }
                         Text(
-                            text = if (active) "模块已激活并注入抖音 $hostVer" else "等待抖音注入心跳",
+                            text = if (active) s.moduleActiveTitle(hostVer) else s.moduleWaitingTitle,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -97,9 +99,9 @@ fun HomeTab(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = if (active) {
-                                "配置修改自动热同步生效，纯本地 UI 遮挡与静音"
+                                s.moduleActiveSubtitle
                             } else {
-                                "请在 LSPosed 勾选抖音（${installedDouyinVersion ?: "com.ss.android.ugc.aweme"}）并打开一次"
+                                s.moduleWaitingSubtitle(installedDouyinVersion ?: ModuleConfig.TARGET_PACKAGE)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -154,7 +156,7 @@ fun HomeTab(
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "首页信息流屏蔽",
+                                text = s.masterCardTitle,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (config.masterEnabled) {
@@ -164,7 +166,7 @@ fun HomeTab(
                                 }
                             )
                             Text(
-                                text = if (config.masterEnabled) "已开启保护，保留搜索与私信" else "当前已暂停，抖音恢复原生首页",
+                                text = if (config.masterEnabled) s.masterActiveDesc else s.masterPausedDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (config.masterEnabled) {
                                     MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
@@ -183,18 +185,20 @@ fun HomeTab(
 
                     // 当前自律运行态胶囊
                     val stateBadge = when {
-                        !config.masterEnabled -> "当前状态：已暂停"
+                        !config.masterEnabled -> s.statePaused
                         gateDecision is GateDecision.Allow && gateDecision.isFromTimer ->
-                            "正在放风：剩余 ${TimeFormatter.formatCountdown(gateDecision.browseRemainingMs)}"
+                            s.stateBrowsing(TimeFormatter.formatCountdown(gateDecision.browseRemainingMs))
                         gateDecision is GateDecision.Block && gateDecision.reason == BlockReason.COOLDOWN ->
-                            "冷静期锁定中：剩余 ${TimeFormatter.formatCountdown(gateDecision.cooldownRemainingMs)}"
+                            s.stateCooldown(TimeFormatter.formatCountdown(gateDecision.cooldownRemainingMs))
                         gateDecision is GateDecision.Block && gateDecision.reason == BlockReason.CURFEW ->
-                            "夜间/专注宵禁中（${gateDecision.curfewWindowText ?: ""}）"
+                            s.stateCurfew(gateDecision.curfewWindowText ?: "")
                         gateDecision is GateDecision.Block &&
                             (gateDecision.reason == BlockReason.DAILY_MINUTES_EXCEEDED || gateDecision.reason == BlockReason.DAILY_SESSIONS_EXCEEDED) ->
-                            "今日放风配额已用完"
-                        !config.timerEnabled -> "硬核全天黑屏模式（已关闭放风入口）"
-                        else -> "默认放风 ${config.defaultSessionMinutes} 分钟，结束后黑屏 ${TimeFormatter.formatDurationZh(config.cooldownMinutes)}"
+                            s.stateDailyQuotaExhausted
+                        !config.timerEnabled -> s.stateHardcore
+                        config.cooldownMinutes > 0 ->
+                            s.stateDefaultRule(config.defaultSessionMinutes, s.formatDuration(config.cooldownMinutes))
+                        else -> s.stateDefaultRuleNoCooldown(config.defaultSessionMinutes)
                     }
 
                     Surface(
@@ -232,7 +236,7 @@ fun HomeTab(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Text(
-                                        text = "提前结束",
+                                        text = s.endEarlyAction,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -261,14 +265,14 @@ fun HomeTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "今日自律概览",
+                            text = s.todayOverviewTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         if (summary.streakDays > 0) {
                             AssistChip(
                                 onClick = {},
-                                label = { Text("连续 ${summary.streakDays} 天") },
+                                label = { Text(s.streakChip(summary.streakDays)) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = AppIcons.StreakFlame,
@@ -287,21 +291,21 @@ fun HomeTab(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         MetricTile(
-                            label = "拦截首页",
+                            label = s.metricIntercepted,
                             value = "${summary.today.interceptedCount}",
-                            unit = "次",
+                            unit = s.unitCount,
                             modifier = Modifier.weight(1f)
                         )
                         MetricTile(
-                            label = "放风次数",
+                            label = s.metricSessions,
                             value = "${summary.today.sessionsCount}",
-                            unit = if (config.dailyLimitEnabled) "/ ${config.dailyMaxSessions} 次" else "次",
+                            unit = if (config.dailyLimitEnabled) s.unitCountOf(config.dailyMaxSessions) else s.unitCount,
                             modifier = Modifier.weight(1f)
                         )
                         MetricTile(
-                            label = "已刷时长",
+                            label = s.metricBrowsed,
                             value = "${summary.today.browsedMinutes}",
-                            unit = if (config.dailyLimitEnabled) "/ ${config.dailyMaxMinutes} 分" else "分钟",
+                            unit = if (config.dailyLimitEnabled) s.unitMinOf(config.dailyMaxMinutes) else s.unitMin,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -318,7 +322,11 @@ fun HomeTab(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "每日限额已开启：每天最多 ${config.dailyMaxMinutes} 分钟或 ${config.dailyMaxSessions} 次（凌晨 ${TimeFormatter.formatClockMinute(config.dayResetHour * 60)} 重置）",
+                            text = s.dailyLimitProgressHint(
+                                config.dailyMaxMinutes,
+                                config.dailyMaxSessions,
+                                TimeFormatter.formatClockMinute(config.dayResetHour * 60)
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -341,7 +349,7 @@ fun HomeTab(
                 ) {
                     Icon(AppIcons.OpenExternal, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("打开抖音")
+                    Text(s.openDouyinButton)
                 }
                 OutlinedButton(
                     onClick = onGoRules,
@@ -351,7 +359,7 @@ fun HomeTab(
                 ) {
                     Icon(AppIcons.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("调整自律规则")
+                    Text(s.editRulesButton)
                 }
             }
         }

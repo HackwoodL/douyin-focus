@@ -42,7 +42,9 @@ import io.github.douyinhomehider.core.model.BlockReason
 import io.github.douyinhomehider.core.model.FloatingPillMode
 import io.github.douyinhomehider.core.model.GateDecision
 import io.github.douyinhomehider.core.model.ModuleConfig
+import io.github.douyinhomehider.ui.LocalStrings
 import io.github.douyinhomehider.ui.components.OverlayMockCard
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -52,7 +54,10 @@ fun RulesTab(
     onUpdateConfig: (ModuleConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var quoteDraft by remember(config.customQuote) { mutableStateOf(config.customQuote) }
+    val s = LocalStrings.current
+    var quoteDraft by remember(config.customQuote, s.isEnglish) {
+        mutableStateOf(s.resolveQuote(config.customQuote))
+    }
     var editingCurfewStart by remember { mutableStateOf<Boolean?>(null) }
 
     LazyColumn(
@@ -63,12 +68,12 @@ fun RulesTab(
         // 卡片 1：放风与冷静期核心规则
         item {
             SectionCard(
-                title = "放风与冷静期",
-                subtitle = "默认每次放风 15 分钟，结束后强制黑屏 2 小时"
+                title = s.sectionBrowseCooldownTitle,
+                subtitle = s.sectionBrowseCooldownSubtitle
             ) {
                 SwitchRow(
-                    title = "在黑屏上显示「刷一会儿」入口",
-                    subtitle = "关闭后为硬核纯黑屏模式，无放风入口",
+                    title = s.toggleTimerTitle,
+                    subtitle = s.toggleTimerSubtitle,
                     checked = config.timerEnabled,
                     onCheckedChange = { onUpdateConfig(config.copy(timerEnabled = it)) }
                 )
@@ -80,12 +85,12 @@ fun RulesTab(
                         // 默认放风时长（5 / 10 / 15）
                         Column {
                             Text(
-                                text = "弹窗默认选中时长",
+                                text = s.defaultDurationTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "抖音内放风弹窗固定提供 5 / 10 / 15 分钟与自定义",
+                                text = s.defaultDurationSubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -95,7 +100,7 @@ fun RulesTab(
                                     FilterChip(
                                         selected = config.defaultSessionMinutes == mins,
                                         onClick = { onUpdateConfig(config.copy(defaultSessionMinutes = mins)) },
-                                        label = { Text("$mins 分钟") }
+                                        label = { Text(s.minutesLabel(mins)) }
                                     )
                                 }
                             }
@@ -103,8 +108,8 @@ fun RulesTab(
 
                         // 自定义单次上限
                         SliderBlock(
-                            label = "单次自定义上限",
-                            valueText = "${config.maxSessionMinutes} 分钟",
+                            label = s.maxCustomDurationLabel,
+                            valueText = s.minutesLabel(config.maxSessionMinutes),
                             value = config.maxSessionMinutes.toFloat(),
                             valueRange = 15f..180f,
                             steps = 0,
@@ -121,12 +126,12 @@ fun RulesTab(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "结束后强制黑屏（冷静期）",
+                                    text = s.cooldownAfterBrowseLabel,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = TimeFormatter.formatDurationZh(config.cooldownMinutes),
+                                    text = s.formatDuration(config.cooldownMinutes),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.SemiBold
@@ -139,7 +144,7 @@ fun RulesTab(
                                     FilterChip(
                                         selected = config.cooldownMinutes == preset,
                                         onClick = { onUpdateConfig(config.copy(cooldownMinutes = preset)) },
-                                        label = { Text(if (preset == 0) "关闭" else TimeFormatter.formatDurationZh(preset)) }
+                                        label = { Text(if (preset == 0) s.presetOff else s.formatDuration(preset)) }
                                     )
                                 }
                             }
@@ -157,12 +162,12 @@ fun RulesTab(
 
                         Column {
                             Text(
-                                text = "放风时悬浮倒计时微胶囊",
+                                text = s.floatingPillTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = config.floatingPillMode.subtitle,
+                                text = s.pillModeSubtitle(config.floatingPillMode),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -172,15 +177,15 @@ fun RulesTab(
                                     FilterChip(
                                         selected = config.floatingPillMode == mode,
                                         onClick = { onUpdateConfig(config.copy(floatingPillMode = mode)) },
-                                        label = { Text(mode.displayName) }
+                                        label = { Text(s.pillModeLabel(mode)) }
                                     )
                                 }
                             }
                         }
 
                         SwitchRow(
-                            title = "剩余时间提醒",
-                            subtitle = "剩余 10 / 5 / 2 分钟温和 Toast 提示",
+                            title = s.toggleRemindTitle,
+                            subtitle = s.toggleRemindSubtitle,
                             checked = config.remindEnabled,
                             onCheckedChange = { onUpdateConfig(config.copy(remindEnabled = it)) }
                         )
@@ -192,12 +197,12 @@ fun RulesTab(
         // 卡片 2：每日总配额上限（默认关闭）
         item {
             SectionCard(
-                title = "每日总配额上限（可选）",
-                subtitle = "默认关闭，需要更强约束时手动开启并调节"
+                title = s.sectionDailyLimitTitle,
+                subtitle = s.sectionDailyLimitSubtitle
             ) {
                 SwitchRow(
-                    title = "启用每日总配额上限",
-                    subtitle = "达到当日时长或次数上限后锁定放风至次日重置",
+                    title = s.toggleDailyLimitTitle,
+                    subtitle = s.toggleDailyLimitSubtitle,
                     checked = config.dailyLimitEnabled,
                     onCheckedChange = { onUpdateConfig(config.copy(dailyLimitEnabled = it)) }
                 )
@@ -207,8 +212,8 @@ fun RulesTab(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                         SliderBlock(
-                            label = "每日累计时长上限",
-                            valueText = "${config.dailyMaxMinutes} 分钟",
+                            label = s.dailyMaxMinutesLabel,
+                            valueText = s.minutesLabel(config.dailyMaxMinutes),
                             value = config.dailyMaxMinutes.toFloat(),
                             valueRange = 15f..180f,
                             steps = 0,
@@ -219,8 +224,8 @@ fun RulesTab(
                         )
 
                         SliderBlock(
-                            label = "每日最多放风次数",
-                            valueText = "${config.dailyMaxSessions} 次",
+                            label = s.dailyMaxSessionsLabel,
+                            valueText = s.sessionsCountLabel(config.dailyMaxSessions),
                             value = config.dailyMaxSessions.toFloat(),
                             valueRange = 1f..10f,
                             steps = 8,
@@ -231,7 +236,7 @@ fun RulesTab(
 
                         Column {
                             Text(
-                                text = "每日重置时刻",
+                                text = s.dailyResetHourLabel,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Medium
                             )
@@ -254,12 +259,12 @@ fun RulesTab(
         // 卡片 3：夜间 / 专注宵禁（默认关闭）
         item {
             SectionCard(
-                title = "夜间 / 专注宵禁（可选）",
-                subtitle = "默认关闭，开启后在设定时段内禁止放风"
+                title = s.sectionCurfewTitle,
+                subtitle = s.sectionCurfewSubtitle
             ) {
                 SwitchRow(
-                    title = "启用时段宵禁",
-                    subtitle = "宵禁期间仅保留搜索与私信，隐藏放风入口",
+                    title = s.toggleCurfewTitle,
+                    subtitle = s.toggleCurfewSubtitle,
                     checked = config.curfewEnabled,
                     onCheckedChange = { onUpdateConfig(config.copy(curfewEnabled = it)) }
                 )
@@ -276,18 +281,18 @@ fun RulesTab(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("开始 ${TimeFormatter.formatClockMinute(config.curfewStartMinute)}")
+                                Text(s.curfewStartBtn(TimeFormatter.formatClockMinute(config.curfewStartMinute)))
                             }
                             OutlinedButton(
                                 onClick = { editingCurfewStart = false },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("结束 ${TimeFormatter.formatClockMinute(config.curfewEndMinute)}")
+                                Text(s.curfewEndBtn(TimeFormatter.formatClockMinute(config.curfewEndMinute)))
                             }
                         }
                         Text(
-                            text = "支持跨午夜时段（如 23:00 - 07:00）与白天专注时段（如 09:00 - 12:00）",
+                            text = s.curfewWindowHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -299,19 +304,19 @@ fun RulesTab(
         // 卡片 4：外观与行为 + 实时缩略预览
         item {
             SectionCard(
-                title = "黑屏显示与静音",
-                subtitle = "极简 AMOLED 纯黑背景，支持实时预览效果"
+                title = s.sectionOverlayTitle,
+                subtitle = s.sectionOverlaySubtitle
             ) {
                 SwitchRow(
-                    title = "暂停并静音播放器",
-                    subtitle = "三层静音（TTVideoEngine + AudioTrack），含直播彻底静音",
+                    title = s.toggleMuteTitle,
+                    subtitle = s.toggleMuteSubtitle,
                     checked = config.mutePlayer,
                     onCheckedChange = { onUpdateConfig(config.copy(mutePlayer = it)) }
                 )
 
                 SwitchRow(
-                    title = "在黑屏上显示提示语",
-                    subtitle = "默认关闭；开启后显示自定义自律语录与底部引导文字",
+                    title = s.toggleShowHintTitle,
+                    subtitle = s.toggleShowHintSubtitle,
                     checked = config.showHint,
                     onCheckedChange = { onUpdateConfig(config.copy(showHint = it)) }
                 )
@@ -324,7 +329,7 @@ fun RulesTab(
                         OutlinedTextField(
                             value = quoteDraft,
                             onValueChange = { quoteDraft = it.take(60) },
-                            label = { Text("自定义自律提示语") },
+                            label = { Text(s.customQuoteLabel) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
@@ -332,16 +337,16 @@ fun RulesTab(
                         Spacer(Modifier.width(8.dp))
                         TextButton(
                             onClick = { onUpdateConfig(config.copy(customQuote = quoteDraft)) },
-                            enabled = quoteDraft.trim() != config.customQuote
+                            enabled = quoteDraft.trim() != s.resolveQuote(config.customQuote)
                         ) {
-                            Text("应用")
+                            Text(s.applyAction)
                         }
                     }
                 }
 
                 SwitchRow(
-                    title = "在黑屏上显示今日统计摘要",
-                    subtitle = "低压展示今日已拦截次数与已刷时长",
+                    title = s.toggleShowQuotaTitle,
+                    subtitle = s.toggleShowQuotaSubtitle,
                     checked = config.showQuotaOnOverlay,
                     onCheckedChange = { onUpdateConfig(config.copy(showQuotaOnOverlay = it)) }
                 )
@@ -365,7 +370,7 @@ fun RulesTab(
     editingCurfewStart?.let { isStart ->
         val currentMinute = if (isStart) config.curfewStartMinute else config.curfewEndMinute
         ClockTimePickerDialog(
-            title = if (isStart) "设置宵禁开始时间" else "设置宵禁结束时间",
+            title = if (isStart) s.curfewDialogStartTitle else s.curfewDialogEndTitle,
             initialMinute = currentMinute,
             onDismiss = { editingCurfewStart = null },
             onConfirm = { picked ->
@@ -488,6 +493,7 @@ private fun ClockTimePickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
+    val s = LocalStrings.current
     var hour by remember { mutableIntStateOf((initialMinute / 60).coerceIn(0, 23)) }
     var minute by remember { mutableIntStateOf(((initialMinute % 60) / 15) * 15) }
 
@@ -502,20 +508,20 @@ private fun ClockTimePickerDialog(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Text("小时：$hour", style = MaterialTheme.typography.labelLarge)
+                Text(s.hourLabel(hour), style = MaterialTheme.typography.labelLarge)
                 Slider(
                     value = hour.toFloat(),
                     onValueChange = { hour = it.roundToInt().coerceIn(0, 23) },
                     valueRange = 0f..23f,
                     steps = 22
                 )
-                Text("分钟：${String.format("%02d", minute)}", style = MaterialTheme.typography.labelLarge)
+                Text(s.minuteLabel(minute), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0, 15, 30, 45).forEach { m ->
                         FilterChip(
                             selected = minute == m,
                             onClick = { minute = m },
-                            label = { Text(String.format(":%02d", m)) }
+                            label = { Text(String.format(Locale.US, ":%02d", m)) }
                         )
                     }
                 }
@@ -523,12 +529,12 @@ private fun ClockTimePickerDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(hour * 60 + minute) }) {
-                Text("确定")
+                Text(s.confirmAction)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(s.cancelAction)
             }
         }
     )

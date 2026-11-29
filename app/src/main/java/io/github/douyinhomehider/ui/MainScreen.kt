@@ -1,6 +1,7 @@
 package io.github.douyinhomehider.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -10,15 +11,21 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.douyinhomehider.core.i18n.AppStrings
+import io.github.douyinhomehider.core.model.AppLanguage
 import io.github.douyinhomehider.core.model.GateDecision
 import io.github.douyinhomehider.core.model.ModuleConfig
 import io.github.douyinhomehider.core.model.UsageSummary
@@ -26,6 +33,8 @@ import io.github.douyinhomehider.ui.components.AppIcons
 import io.github.douyinhomehider.ui.screens.HomeTab
 import io.github.douyinhomehider.ui.screens.InsightsTab
 import io.github.douyinhomehider.ui.screens.RulesTab
+
+val LocalStrings = staticCompositionLocalOf { AppStrings.ZH }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,76 +53,93 @@ fun MainScreen(
     initialTab: Int = 0
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
+    val strings = AppStrings.of(config.language)
 
-    val titles = listOf("抖音自律", "自律规则", "统计与诊断")
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = titles[selectedTab],
-                        fontWeight = FontWeight.SemiBold
+    CompositionLocalProvider(LocalStrings provides strings) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = strings.topBarTitles[selectedTab],
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    actions = {
+                        TextButton(
+                            onClick = {
+                                val next = if (strings.isEnglish) AppLanguage.ZH else AppLanguage.EN
+                                onUpdateConfig(config.copy(language = next))
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = if (strings.isEnglish) "中文" else "EN",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
                     )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
                 )
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(AppIcons.Shield, contentDescription = "专注") },
-                    label = { Text("专注") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(AppIcons.Tune, contentDescription = "规则") },
-                    label = { Text("规则") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(AppIcons.Insights, contentDescription = "统计") },
-                    label = { Text("统计") }
-                )
+            },
+            bottomBar = {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        icon = { Icon(AppIcons.Shield, contentDescription = strings.navFocus) },
+                        label = { Text(strings.navFocus) }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        icon = { Icon(AppIcons.Tune, contentDescription = strings.navRules) },
+                        label = { Text(strings.navRules) }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = { Icon(AppIcons.Insights, contentDescription = strings.navInsights) },
+                        label = { Text(strings.navInsights) }
+                    )
+                }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                0 -> HomeTab(
-                    config = config,
-                    summary = summary,
-                    gateDecision = gateDecision,
-                    installedDouyinVersion = installedDouyinVersion,
-                    nowWallMs = nowWallMs,
-                    onToggleMaster = { onUpdateConfig(config.copy(masterEnabled = it)) },
-                    onEndBrowseEarly = onEndBrowseEarly,
-                    onOpenDouyin = onOpenDouyin,
-                    onGoRules = { selectedTab = 1 }
-                )
-                1 -> RulesTab(
-                    config = config,
-                    onUpdateConfig = onUpdateConfig
-                )
-                else -> InsightsTab(
-                    config = config,
-                    summary = summary,
-                    installedDouyinVersion = installedDouyinVersion,
-                    launcherIconHidden = launcherIconHidden,
-                    onToggleLauncherIconHidden = onToggleLauncherIconHidden,
-                    onToggleDiagnostic = { onUpdateConfig(config.copy(diagnosticEnabled = it)) },
-                    onClearStats = onClearStats
-                )
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (selectedTab) {
+                    0 -> HomeTab(
+                        config = config,
+                        summary = summary,
+                        gateDecision = gateDecision,
+                        installedDouyinVersion = installedDouyinVersion,
+                        nowWallMs = nowWallMs,
+                        onToggleMaster = { onUpdateConfig(config.copy(masterEnabled = it)) },
+                        onEndBrowseEarly = onEndBrowseEarly,
+                        onOpenDouyin = onOpenDouyin,
+                        onGoRules = { selectedTab = 1 }
+                    )
+                    1 -> RulesTab(
+                        config = config,
+                        onUpdateConfig = onUpdateConfig
+                    )
+                    else -> InsightsTab(
+                        config = config,
+                        summary = summary,
+                        installedDouyinVersion = installedDouyinVersion,
+                        launcherIconHidden = launcherIconHidden,
+                        onSelectLanguage = { onUpdateConfig(config.copy(language = it)) },
+                        onToggleLauncherIconHidden = onToggleLauncherIconHidden,
+                        onToggleDiagnostic = { onUpdateConfig(config.copy(diagnosticEnabled = it)) },
+                        onClearStats = onClearStats
+                    )
+                }
             }
         }
     }

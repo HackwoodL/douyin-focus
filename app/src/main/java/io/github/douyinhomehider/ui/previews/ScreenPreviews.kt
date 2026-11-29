@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.douyinhomehider.core.model.AppLanguage
 import io.github.douyinhomehider.core.model.BlockReason
 import io.github.douyinhomehider.core.model.DailyUsageRecord
 import io.github.douyinhomehider.core.model.GateDecision
@@ -50,12 +51,12 @@ private fun sampleSummary(): UsageSummary {
     )
 }
 
-@Preview(name = "Home Dark (Browsing)", widthDp = 390, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Preview(name = "Home Dark (ZH Browsing)", widthDp = 390, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
 fun HomeDarkPreview() {
     DouyinHiderTheme(darkTheme = true, dynamicColor = false) {
         MainScreen(
-            config = ModuleConfig(),
+            config = ModuleConfig(language = AppLanguage.ZH),
             summary = sampleSummary(),
             gateDecision = GateDecision.Allow(
                 browseRemainingMs = (12 * 60 + 34) * 1000L,
@@ -74,18 +75,16 @@ fun HomeDarkPreview() {
     }
 }
 
-@Preview(name = "Home Light", widthDp = 390, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
+@Preview(name = "Home Light (English)", widthDp = 390, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
 @Composable
 fun HomeLightPreview() {
     DouyinHiderTheme(darkTheme = false, dynamicColor = false) {
         MainScreen(
-            config = ModuleConfig(),
+            config = ModuleConfig(language = AppLanguage.EN),
             summary = sampleSummary(),
-            gateDecision = GateDecision.Block(
-                reason = BlockReason.READY_TO_BROWSE,
-                allowedMaxMinutes = 60,
-                interceptedToday = 7,
-                dailyUsedMinutes = 12
+            gateDecision = GateDecision.Allow(
+                browseRemainingMs = (12 * 60 + 34) * 1000L,
+                isFromTimer = true
             ),
             installedDouyinVersion = "41.3.0",
             launcherIconHidden = false,
@@ -100,12 +99,12 @@ fun HomeLightPreview() {
     }
 }
 
-@Preview(name = "Rules Dark", widthDp = 390, heightDp = 980, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Preview(name = "Rules Dark (ZH)", widthDp = 390, heightDp = 980, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
 fun RulesDarkPreview() {
     DouyinHiderTheme(darkTheme = true, dynamicColor = false) {
         MainScreen(
-            config = ModuleConfig(),
+            config = ModuleConfig(language = AppLanguage.ZH),
             summary = sampleSummary(),
             gateDecision = GateDecision.Block(reason = BlockReason.READY_TO_BROWSE, allowedMaxMinutes = 60),
             installedDouyinVersion = "41.3.0",
@@ -121,12 +120,12 @@ fun RulesDarkPreview() {
     }
 }
 
-@Preview(name = "Insights Dark", widthDp = 390, heightDp = 1040, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Preview(name = "Insights Dark (ZH + Language)", widthDp = 390, heightDp = 1120, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
 fun InsightsDarkPreview() {
     DouyinHiderTheme(darkTheme = true, dynamicColor = false) {
         MainScreen(
-            config = ModuleConfig(),
+            config = ModuleConfig(language = AppLanguage.ZH),
             summary = sampleSummary(),
             gateDecision = GateDecision.Block(reason = BlockReason.READY_TO_BROWSE, allowedMaxMinutes = 60),
             installedDouyinVersion = "41.3.0",
@@ -142,7 +141,7 @@ fun InsightsDarkPreview() {
     }
 }
 
-@Preview(name = "Overlay States (Pure Black)", widthDp = 390, heightDp = 980, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Preview(name = "Overlay States (ZH & EN)", widthDp = 390, heightDp = 980, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
 fun OverlayStatesPreview() {
     DouyinHiderTheme(darkTheme = true, dynamicColor = false) {
@@ -154,9 +153,9 @@ fun OverlayStatesPreview() {
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("默认极简纯黑（提示语关闭）", color = Color(0xFF9AA4B2), style = MaterialTheme.typography.labelMedium)
+                Text("简体中文极简纯黑（提示语默认关闭）", color = Color(0xFF9AA4B2), style = MaterialTheme.typography.labelMedium)
                 OverlayMockCard(
-                    config = ModuleConfig(showHint = false),
+                    config = ModuleConfig(showHint = false, language = AppLanguage.ZH),
                     decision = GateDecision.Block(
                         reason = BlockReason.READY_TO_BROWSE,
                         allowedMaxMinutes = 60,
@@ -166,9 +165,9 @@ fun OverlayStatesPreview() {
                     compact = true
                 )
 
-                Text("冷静期态（2小时强制黑屏）", color = Color(0xFF9AA4B2), style = MaterialTheme.typography.labelMedium)
+                Text("English Minimal AMOLED Black (Cooldown)", color = Color(0xFF9AA4B2), style = MaterialTheme.typography.labelMedium)
                 OverlayMockCard(
-                    config = ModuleConfig(showHint = false),
+                    config = ModuleConfig(showHint = false, language = AppLanguage.EN),
                     decision = GateDecision.Block(
                         reason = BlockReason.COOLDOWN,
                         cooldownRemainingMs = (1 * 3600 + 54 * 60 + 18) * 1000L,

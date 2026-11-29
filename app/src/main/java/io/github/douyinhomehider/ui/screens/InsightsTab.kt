@@ -3,6 +3,8 @@ package io.github.douyinhomehider.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,24 +36,29 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.douyinhomehider.BuildConfig
+import io.github.douyinhomehider.core.model.AppLanguage
 import io.github.douyinhomehider.core.model.DailyUsageRecord
 import io.github.douyinhomehider.core.model.ModuleConfig
 import io.github.douyinhomehider.core.model.UsageSummary
+import io.github.douyinhomehider.ui.LocalStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InsightsTab(
     config: ModuleConfig,
     summary: UsageSummary,
     installedDouyinVersion: String?,
     launcherIconHidden: Boolean,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onToggleLauncherIconHidden: (Boolean) -> Unit,
     onToggleDiagnostic: (Boolean) -> Unit,
     onClearStats: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalStrings.current
     var showClearConfirm by remember { mutableStateOf(false) }
 
     Column(
@@ -65,12 +73,13 @@ fun InsightsTab(
             val totalWeekMin = summary.last7Days.sumOf { it.browsedMinutes }
             val totalWeekIntercepts = summary.last7Days.sumOf { it.interceptedCount }
             SectionCard(
-                title = "近 7 天放风时长趋势",
-                subtitle = "本周累计拦截 $totalWeekIntercepts 次，共放风 $totalWeekMin 分钟（纯本地数据）"
+                title = s.sectionWeeklyTrendTitle,
+                subtitle = s.sectionWeeklyTrendSubtitle(totalWeekIntercepts, totalWeekMin)
             ) {
                 SevenDayBarChart(
                     records = summary.last7Days,
-                    dailyLimitMinutes = if (config.dailyLimitEnabled) config.dailyMaxMinutes else null
+                    dailyLimitMinutes = if (config.dailyLimitEnabled) config.dailyMaxMinutes else null,
+                    todayLabel = s.todayShort
                 )
             }
         }
@@ -78,18 +87,18 @@ fun InsightsTab(
         // 2. 最近放风记录
         run {
             SectionCard(
-                title = "最近放风记录",
-                subtitle = "提前结束放风会高亮标记，记录每一次克制"
+                title = s.sectionRecentSessionsTitle,
+                subtitle = s.sectionRecentSessionsSubtitle
             ) {
                 if (summary.recentSessions.isEmpty()) {
                     Text(
-                        text = "暂无放风记录，保持专注中。",
+                        text = s.noRecentSessions,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 } else {
-                    val fmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+                    val fmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.US) }
                     summary.recentSessions.take(8).forEachIndexed { idx, entry ->
                         if (idx > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
@@ -108,7 +117,7 @@ fun InsightsTab(
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "计划 ${entry.plannedMinutes} 分钟，实际 ${entry.actualMinutes} 分钟",
+                                    text = s.sessionDetail(entry.plannedMinutes, entry.actualMinutes),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -119,7 +128,7 @@ fun InsightsTab(
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Text(
-                                        text = "提前结束",
+                                        text = s.endedEarlyTag,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -132,15 +141,48 @@ fun InsightsTab(
             }
         }
 
-        // 3. 系统、入口与诊断
+        // 3. 系统、语言、入口与诊断
         run {
             SectionCard(
-                title = "应用入口与诊断",
-                subtitle = "支持从 LSPosed 管理器内直接打开本 Material 3 设置页"
+                title = s.sectionAppEntryTitle,
+                subtitle = s.sectionAppEntrySubtitle
             ) {
+                // 语言切换（跟随系统 / 简体中文 / English）
+                Column {
+                    Text(
+                        text = s.languageTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = s.languageSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val langOptions = listOf(
+                            AppLanguage.SYSTEM to s.languageSystem,
+                            AppLanguage.ZH to s.languageZh,
+                            AppLanguage.EN to s.languageEn
+                        )
+                        langOptions.forEach { (lang, label) ->
+                            FilterChip(
+                                selected = config.language == lang,
+                                onClick = { onSelectLanguage(lang) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
                 SwitchRow(
-                    title = "隐藏桌面应用图标",
-                    subtitle = "开启后仅从 LSPosed 管理器进入设置页，桌面更清爽",
+                    title = s.toggleHideLauncherTitle,
+                    subtitle = s.toggleHideLauncherSubtitle,
                     checked = launcherIconHidden,
                     onCheckedChange = onToggleLauncherIconHidden
                 )
@@ -148,8 +190,8 @@ fun InsightsTab(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                 SwitchRow(
-                    title = "诊断日志模式",
-                    subtitle = "仅适配新版抖音时开启，输出 Fragment 与静音日志到 logcat",
+                    title = s.toggleDiagnosticTitle,
+                    subtitle = s.toggleDiagnosticSubtitle,
                     checked = config.diagnosticEnabled,
                     onCheckedChange = onToggleDiagnostic
                 )
@@ -160,7 +202,7 @@ fun InsightsTab(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Text(
-                            text = "排障命令：adb logcat -s DouyinHomeHider",
+                            text = s.diagnosticCmdHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -170,9 +212,9 @@ fun InsightsTab(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                InfoRow("模块版本", "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                InfoRow("配置热同步版本", "v${config.configVersion}")
-                InfoRow("本机抖音版本", installedDouyinVersion ?: "未检测到")
+                InfoRow(s.infoModuleVersion, "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                InfoRow(s.infoConfigSyncVersion, "v${config.configVersion}")
+                InfoRow(s.infoDouyinVersion, installedDouyinVersion ?: s.notDetected)
 
                 Spacer(Modifier.height(4.dp))
                 OutlinedButton(
@@ -180,7 +222,7 @@ fun InsightsTab(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("清空本地统计记录")
+                    Text(s.clearStatsButton)
                 }
             }
         }
@@ -189,8 +231,8 @@ fun InsightsTab(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("清空本地统计？") },
-            text = { Text("仅清空历史拦截与放风时长图表数据，不影响你的配置开关和正在进行的冷静期。") },
+            title = { Text(s.clearStatsDialogTitle) },
+            text = { Text(s.clearStatsDialogBody) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -198,12 +240,12 @@ fun InsightsTab(
                         onClearStats()
                     }
                 ) {
-                    Text("确认清空")
+                    Text(s.clearStatsConfirm)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirm = false }) {
-                    Text("取消")
+                    Text(s.cancelAction)
                 }
             }
         )
@@ -213,7 +255,8 @@ fun InsightsTab(
 @Composable
 private fun SevenDayBarChart(
     records: List<DailyUsageRecord>,
-    dailyLimitMinutes: Int?
+    dailyLimitMinutes: Int?,
+    todayLabel: String
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val primaryMuted = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
@@ -236,7 +279,6 @@ private fun SevenDayBarChart(
             val barW = (slotW * 0.48f).coerceAtMost(28.dp.toPx())
             val chartH = size.height - 8.dp.toPx()
 
-            // 背景轨道 + 柱体
             records.forEachIndexed { idx, rec ->
                 val cx = slotW * idx + slotW / 2f
                 val left = cx - barW / 2f
@@ -258,7 +300,6 @@ private fun SevenDayBarChart(
                 }
             }
 
-            // 每日限额参考虚线
             if (dailyLimitMinutes != null && dailyLimitMinutes > 0) {
                 val y = 4.dp.toPx() + chartH * (1f - (dailyLimitMinutes / maxVal).coerceIn(0f, 1f))
                 drawLine(
@@ -275,7 +316,7 @@ private fun SevenDayBarChart(
 
         Row(modifier = Modifier.fillMaxWidth()) {
             records.forEachIndexed { idx, rec ->
-                val shortDay = if (idx == records.lastIndex) "今天" else rec.dayKey.takeLast(5)
+                val shortDay = if (idx == records.lastIndex) todayLabel else rec.dayKey.takeLast(5)
                 Column(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally
