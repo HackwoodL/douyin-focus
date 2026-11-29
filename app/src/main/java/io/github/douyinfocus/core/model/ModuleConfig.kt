@@ -90,7 +90,7 @@ data class ModuleConfig(
 
         const val DEFAULT_TIMER_ENABLED = true
         const val DEFAULT_SESSION_MIN = 15
-        const val DEFAULT_MAX_SESSION_MIN = 60
+        const val DEFAULT_MAX_SESSION_MIN = 30
         const val DEFAULT_COOLDOWN_MIN = 120 // 默认每次放风后强制黑屏 2 小时
         const val DEFAULT_REMIND_ENABLED = true
 

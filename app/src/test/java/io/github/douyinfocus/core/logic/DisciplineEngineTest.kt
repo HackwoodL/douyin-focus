@@ -21,6 +21,7 @@ class DisciplineEngineTest {
     @Test
     fun defaultsMatchUserDecisions() {
         assertEquals(15, defaultConfig.defaultSessionMinutes)
+        assertEquals(30, defaultConfig.maxSessionMinutes)
         assertEquals(120, defaultConfig.cooldownMinutes)
         assertFalse(defaultConfig.showHint)
         assertEquals(FloatingPillMode.LAST_MINUTE, defaultConfig.floatingPillMode)

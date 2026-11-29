@@ -106,7 +106,7 @@ fun RulesDarkPreview() {
         MainScreen(
             config = ModuleConfig(language = AppLanguage.ZH),
             summary = sampleSummary(),
-            gateDecision = GateDecision.Block(reason = BlockReason.READY_TO_BROWSE, allowedMaxMinutes = 60),
+            gateDecision = GateDecision.Block(reason = BlockReason.READY_TO_BROWSE, allowedMaxMinutes = 30),
             installedDouyinVersion = "41.3.0",
             launcherIconHidden = false,
             nowWallMs = SAMPLE_NOW,
@@ -127,7 +127,7 @@ fun InsightsDarkPreview() {
         MainScreen(
             config = ModuleConfig(language = AppLanguage.ZH),
             summary = sampleSummary(),
-            gateDecision = GateDecision.Block(reason = BlockReason.READY_TO_BROWSE, allowedMaxMinutes = 60),
+            gateDecision = GateDecision.Block(reason = BlockReason.READY_TO_BROWSE, allowedMaxMinutes = 30),
             installedDouyinVersion = "41.3.0",
             launcherIconHidden = false,
             nowWallMs = SAMPLE_NOW,
@@ -158,7 +158,7 @@ fun OverlayStatesPreview() {
                     config = ModuleConfig(showHint = false, language = AppLanguage.ZH),
                     decision = GateDecision.Block(
                         reason = BlockReason.READY_TO_BROWSE,
-                        allowedMaxMinutes = 60,
+                        allowedMaxMinutes = 30,
                         interceptedToday = 5,
                         dailyUsedMinutes = 15
                     ),
