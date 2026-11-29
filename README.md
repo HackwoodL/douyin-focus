@@ -1,5 +1,9 @@
 # 抖音信息流屏蔽（DouyinHomeHider）
 
+<p align="left">
+  <strong>简体中文</strong> | <a href="README_EN.md">English</a>
+</p>
+
 一个专注数字健康的 **LSPosed / Xposed** 自律模块：将抖音（`com.ss.android.ugc.aweme`）首页的推荐、关注、朋友、同城、直播、商城、团购、热点、精选、经验等各类信息流整屏切换为**极简 AMOLED 纯黑遮罩并彻底静音**，只保留顶部搜索、私信聊天与个人主页，把刷不完的算法瀑布流克制回「**搜索 + 私信工具**」。
 
 搜索结果、视频详情、私信分享视频与个人主页作品**照常播放与出声**。全程纯本地运行，零联网、零数据上传。
@@ -44,6 +48,7 @@
   - **夜间 / 专注宵禁**：支持跨午夜时段（如 `23:00 - 07:00`）全时段硬锁黑屏。
 - **Material 3 / Material You 原生体验**：
   - 全 Jetpack Compose 构建，Android 12+ 自动跟随壁纸动态取色，完美适配深浅双色模式与 Android 13+ 莫奈单色主题图标。
+  - **完整中英文双语切换**：内置「跟随系统 / 简体中文 / English」语言选择与顶栏快捷切换，同时热同步至抖音内纯黑遮罩与弹窗。
   - 配置通过 Binder IPC (`ContentProvider`) **免重启热同步**至抖音。
   - 支持从 **LSPosed 管理器模块列表直接进入设置页**，也可按需一键隐藏桌面应用图标。
   - 纯本地近 7 天拦截次数、放风时长趋势图与单次放风记录，随时可一键清空。
@@ -57,6 +62,7 @@ app/src/main/java/io/github/douyinhomehider/
 ├── HookEntry.kt                  # Xposed API 82 入口（进程级幂等防重复注入）
 ├── SettingsActivity.kt           # Material 3 Compose 主设置页（支持 LSPosed 直达与桌面入口切换）
 ├── core/
+│   ├── i18n/AppStrings.kt        # 零依赖中英文双语文案层（设置页与宿主遮罩共享）
 │   ├── model/ModuleConfig.kt     # 不可变配置、状态快照与安全边界定义
 │   └── logic/
 │       ├── DisciplineEngine.kt   # 纯 Kotlin 自律状态机（放风/冷静期/配额/宵禁/防改时间）
