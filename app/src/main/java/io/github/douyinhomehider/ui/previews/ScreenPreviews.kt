@@ -1,0 +1,183 @@
+package io.github.douyinhomehider.ui.previews
+
+import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import io.github.douyinhomehider.core.model.BlockReason
+import io.github.douyinhomehider.core.model.DailyUsageRecord
+import io.github.douyinhomehider.core.model.GateDecision
+import io.github.douyinhomehider.core.model.HeartbeatInfo
+import io.github.douyinhomehider.core.model.ModuleConfig
+import io.github.douyinhomehider.core.model.SessionLogEntry
+import io.github.douyinhomehider.core.model.UsageSummary
+import io.github.douyinhomehider.ui.MainScreen
+import io.github.douyinhomehider.ui.components.OverlayMockCard
+import io.github.douyinhomehider.ui.theme.DouyinHiderTheme
+
+private const val SAMPLE_NOW = 1_795_970_000_000L
+
+private fun sampleSummary(): UsageSummary {
+    val days = listOf(
+        DailyUsageRecord("2026-11-23", interceptedCount = 8, sessionsCount = 1, browsedMinutes = 15),
+        DailyUsageRecord("2026-11-24", interceptedCount = 12, sessionsCount = 0, browsedMinutes = 0),
+        DailyUsageRecord("2026-11-25", interceptedCount = 6, sessionsCount = 2, browsedMinutes = 25),
+        DailyUsageRecord("2026-11-26", interceptedCount = 9, sessionsCount = 1, browsedMinutes = 10, earlyEndedCount = 1),
+        DailyUsageRecord("2026-11-27", interceptedCount = 5, sessionsCount = 0, browsedMinutes = 0),
+        DailyUsageRecord("2026-11-28", interceptedCount = 11, sessionsCount = 1, browsedMinutes = 15),
+        DailyUsageRecord("2026-11-29", interceptedCount = 7, sessionsCount = 1, browsedMinutes = 12, earlyEndedCount = 1)
+    )
+    return UsageSummary(
+        today = days.last(),
+        last7Days = days,
+        recentSessions = listOf(
+            SessionLogEntry(SAMPLE_NOW - 3_600_000L, plannedMinutes = 15, actualMinutes = 12, endedEarly = true),
+            SessionLogEntry(SAMPLE_NOW - 86_400_000L, plannedMinutes = 15, actualMinutes = 15, endedEarly = false),
+            SessionLogEntry(SAMPLE_NOW - 2 * 86_400_000L, plannedMinutes = 10, actualMinutes = 6, endedEarly = true)
+        ),
+        heartbeat = HeartbeatInfo("41.3.0", 410301L, SAMPLE_NOW - 60_000L, 12345),
+        streakDays = 7
+    )
+}
+
+@Preview(name = "Home Dark (Browsing)", widthDp = 390, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun HomeDarkPreview() {
+    DouyinHiderTheme(darkTheme = true, dynamicColor = false) {
+        MainScreen(
+            config = ModuleConfig(),
+            summary = sampleSummary(),
+            gateDecision = GateDecision.Allow(
+                browseRemainingMs = (12 * 60 + 34) * 1000L,
+                isFromTimer = true
+            ),
+            installedDouyinVersion = "41.3.0",
+            launcherIconHidden = false,
+            nowWallMs = SAMPLE_NOW,
+            onUpdateConfig = {},
+            onEndBrowseEarly = {},
+            onToggleLauncherIconHidden = {},
+            onClearStats = {},
+            onOpenDouyin = {},
+            initialTab = 0
+        )
+    }
+}
+
+@Preview(name = "Home Light", widthDp = 390, heightDp = 820, uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
+@Composable
+fun HomeLightPreview() {
+    DouyinHiderTheme(darkTheme = false, dynamicColor = false) {
+        MainScreen(
+            config = ModuleConfig(),
+            summary = sampleSummary(),
+            gateDecision = GateDecision.Block(
+                reason = BlockReason.READY_TO_BROWSE,
+                allowedMaxMinutes = 60,
+                interceptedToday = 7,
+                dailyUsedMinutes = 12
+            ),
+            installedDouyinVersion = "41.3.0",
+            launcherIconHidden = false,
+            nowWallMs = SAMPLE_NOW,
+            onUpdateConfig = {},
+            onEndBrowseEarly = {},
+            onToggleLauncherIconHidden = {},
+            onClearStats = {},
+            onOpenDouyin = {},
+            initialTab = 0
+        )
+    }
+}
+
+@Preview(name = "Rules Dark", widthDp = 390, heightDp = 980, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun RulesDarkPreview() {
+    DouyinHiderTheme(darkTheme = true, dynamicColor = false) {
+        MainScreen(
+            config = ModuleConfig(),
+            summary = sampleSummary(),
+            gateDecision = GateDecision.Block(reason = BlockReason.READY_TO_BROWSE, allowedMaxMinutes = 60),
+            installedDouyinVersion = "41.3.0",
+            launcherIconHidden = false,
+            nowWallMs = SAMPLE_NOW,
+            onUpdateConfig = {},
+            onEndBrowseEarly = {},
+            onToggleLauncherIconHidden = {},
+            onClearStats = {},
+            onOpenDouyin = {},
+            initialTab = 1
+        )
+    }
+}
+
+@Preview(name = "Insights Dark", widthDp = 390, heightDp = 1040, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun InsightsDarkPreview() {
+    DouyinHiderTheme(darkTheme = true, dynamicColor = false) {
+        MainScreen(
+            config = ModuleConfig(),
+            summary = sampleSummary(),
+            gateDecision = GateDecision.Block(reason = BlockReason.READY_TO_BROWSE, allowedMaxMinutes = 60),
+            installedDouyinVersion = "41.3.0",
+            launcherIconHidden = false,
+            nowWallMs = SAMPLE_NOW,
+            onUpdateConfig = {},
+            onEndBrowseEarly = {},
+            onToggleLauncherIconHidden = {},
+            onClearStats = {},
+            onOpenDouyin = {},
+            initialTab = 2
+        )
+    }
+}
+
+@Preview(name = "Overlay States (Pure Black)", widthDp = 390, heightDp = 980, uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun OverlayStatesPreview() {
+    DouyinHiderTheme(darkTheme = true, dynamicColor = false) {
+        Surface(color = Color(0xFF0A0C10)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0A0C10))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text("默认极简纯黑（提示语关闭）", color = Color(0xFF9AA4B2), style = MaterialTheme.typography.labelMedium)
+                OverlayMockCard(
+                    config = ModuleConfig(showHint = false),
+                    decision = GateDecision.Block(
+                        reason = BlockReason.READY_TO_BROWSE,
+                        allowedMaxMinutes = 60,
+                        interceptedToday = 5,
+                        dailyUsedMinutes = 15
+                    ),
+                    compact = true
+                )
+
+                Text("冷静期态（2小时强制黑屏）", color = Color(0xFF9AA4B2), style = MaterialTheme.typography.labelMedium)
+                OverlayMockCard(
+                    config = ModuleConfig(showHint = false),
+                    decision = GateDecision.Block(
+                        reason = BlockReason.COOLDOWN,
+                        cooldownRemainingMs = (1 * 3600 + 54 * 60 + 18) * 1000L,
+                        interceptedToday = 8,
+                        dailyUsedMinutes = 15
+                    ),
+                    compact = true
+                )
+            }
+        }
+    }
+}
