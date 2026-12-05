@@ -196,6 +196,29 @@ class DisciplineEngineTest {
         val rec = FeedMatcher.classify("com.ss.android.ugc.aweme.feed.ui.FeedRecommendFragment", true)
         assertEquals(FeedMatcher.MatchResult.Feed("feed_recommend", "推荐"), rec)
 
+        val friends = FeedMatcher.classify("com.ss.android.ugc.aweme.feed.ui.FeedFamiliarFragment", true)
+        assertEquals(FeedMatcher.MatchResult.Feed("feed_friends", "朋友"), friends)
+
+        val superMall = FeedMatcher.classify("com.ss.android.ugc.aweme.commerce.sdk.mall.SuperMallFragment", true)
+        assertEquals(FeedMatcher.MatchResult.Feed("feed_mall", "商城"), superMall)
+
+        val feedSubclassFallback = FeedMatcher.classify(
+            "com.ss.android.ugc.aweme.feed.ui.TimelineCustomChannelFragment",
+            isUnderHomeContainer = true,
+            isFeedSubclass = true
+        )
+        assertEquals(FeedMatcher.MatchResult.Feed(FeedMatcher.CATCHALL_KEY, "信息流"), feedSubclassFallback)
+
+        val detailFeedSub = FeedMatcher.classify(
+            "com.ss.android.ugc.aweme.pinch.independency.ui.PinchDetailFeedFragment",
+            isUnderHomeContainer = false,
+            isFeedSubclass = true
+        )
+        assertEquals(FeedMatcher.MatchResult.Excluded, detailFeedSub)
+
+        val imChat = FeedMatcher.classify("com.ss.android.ugc.aweme.im.sdk.chat.ChatRoomFragment", false)
+        assertEquals(FeedMatcher.MatchResult.Excluded, imChat)
+
         val photosHome = FeedMatcher.classify("com.bytedance.ies.ugc.aweme.photos.detail.flow.page.PhotosPageFragment", true)
         assertEquals(FeedMatcher.MatchResult.Feed(FeedMatcher.CATCHALL_KEY, "精选图文"), photosHome)
 

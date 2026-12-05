@@ -16,6 +16,7 @@ import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import io.github.hackwoodl.douyinfocus.XLog
 import io.github.hackwoodl.douyinfocus.core.i18n.AppStrings
+import io.github.hackwoodl.douyinfocus.core.logic.BottomTabKind
 import io.github.hackwoodl.douyinfocus.core.logic.DisciplineEngine
 import io.github.hackwoodl.douyinfocus.core.logic.DouyinBottomBarMatcher
 import io.github.hackwoodl.douyinfocus.core.logic.DouyinFocusPolicy
@@ -47,6 +48,7 @@ class FeedGuard(
     @Volatile private var scheduledForBrowseUntil = 0L
     @Volatile private var activeFeedKey: String? = null
     @Volatile private var isMainHostForeground: Boolean = false
+    @Volatile private var feedFragmentClass: Class<*>? = null
 
     private val overlayRenderer: OverlayRenderer by lazy {
         OverlayRenderer(
@@ -151,11 +153,26 @@ class FeedGuard(
                 })
                 XLog.i("已挂 Fragment#setUserVisibleHint 切换 Hook")
             } catch (_: Throwable) {}
+
+            try {
+                XposedBridge.hookAllMethods(fragClass, "onHiddenChanged", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        try {
+                            val hidden = param.args?.firstOrNull() as? Boolean ?: return
+                            if (!hidden) {
+                                onFragmentBecameVisible(param.thisObject, "onHiddenChanged")
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                })
+                XLog.i("已挂 Fragment#onHiddenChanged 底栏显隐 Hook")
+            } catch (_: Throwable) {}
         }
     }
 
     private fun installFeedFragmentPageResumeHook(classLoader: ClassLoader) {
         val feedFragCls = XposedHelpers.findClassIfExists(HookAnchors.FEED_FRAGMENT_BASE_CLASS, classLoader) ?: return
+        feedFragmentClass = feedFragCls
         try {
             XposedBridge.hookAllMethods(feedFragCls, "handlePageResume", object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
@@ -219,6 +236,12 @@ class FeedGuard(
             audioSilencer.setMuted(false, force = true)
             return
         }
+        // 切到非首页信息流底栏（朋友 / 商城）时重置 activeFeedKey，避免关注放行态串台
+        when (DouyinBottomBarMatcher.classifyTab(tabId = tabTag, tabType = tabTag)) {
+            BottomTabKind.FRIENDS -> activeFeedKey = "feed_friends"
+            BottomTabKind.MALL -> activeFeedKey = "feed_mall"
+            else -> {}
+        }
         // 切回首页 / 朋友 / 商城时立即按当前策略重算遮罩与静音
         refreshAllTrackedRoots(forceMuteCheck = true)
     }
@@ -253,7 +276,15 @@ class FeedGuard(
             is FeedMatcher.MatchResult.Excluded -> {
                 audioSilencer.setMuted(false, force = true)
             }
-            is FeedMatcher.MatchResult.NonFeed -> return
+            is FeedMatcher.MatchResult.NonFeed -> {
+                if (source == "onHiddenChanged" && FeedMatcher.isHomeContainerName(fragment.javaClass.name)) {
+                    if (fragment.javaClass.name.lowercase().contains("familiar")) {
+                        activeFeedKey = "feed_friends"
+                    }
+                    refreshAllTrackedRoots(forceMuteCheck = true)
+                }
+                return
+            }
             is FeedMatcher.MatchResult.Feed -> {
                 activeFeedKey = match.feedKey
                 try { root.setTag(HookAnchors.KEY_FEED_KEY, match.feedKey) } catch (_: Throwable) {}
@@ -334,7 +365,13 @@ class FeedGuard(
     private fun classifyFragment(fragment: Any, root: ViewGroup): FeedMatcher.MatchResult {
         val fragName = fragment.javaClass.name
         val isUnderHome = if (fragName.lowercase().contains("photos")) isUnderHomeContainer(fragment) else false
-        val initialMatch = FeedMatcher.classify(fragName, isUnderHomeContainer = isUnderHome, hasVideoMarker = false)
+        val isFeedSub = try { feedFragmentClass?.isInstance(fragment) == true } catch (_: Throwable) { false }
+        val initialMatch = FeedMatcher.classify(
+            fragmentClassName = fragName,
+            isUnderHomeContainer = isUnderHome,
+            hasVideoMarker = false,
+            isFeedSubclass = isFeedSub
+        )
         return if (initialMatch is FeedMatcher.MatchResult.NonFeed && !FeedMatcher.isContainerDenied(fragName)) {
             if (treeHasVideoMarker(root, 0)) {
                 FeedMatcher.MatchResult.Feed(FeedMatcher.CATCHALL_KEY, "视频流")
