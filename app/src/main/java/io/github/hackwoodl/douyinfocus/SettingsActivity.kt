@@ -130,8 +130,23 @@ class SettingsActivity : ComponentActivity() {
         if (ex.containsKey(BridgeContract.KEY_MASTER_ENABLED)) {
             cur = cur.copy(masterEnabled = ex.getBoolean(BridgeContract.KEY_MASTER_ENABLED)); handled = true
         }
+        if (ex.containsKey(BridgeContract.KEY_ALLOW_FOLLOW_TAB)) {
+            cur = cur.copy(allowFollowTab = ex.getBoolean(BridgeContract.KEY_ALLOW_FOLLOW_TAB)); handled = true
+        }
         if (ex.containsKey(BridgeContract.KEY_MUTE_PLAYER)) {
             cur = cur.copy(mutePlayer = ex.getBoolean(BridgeContract.KEY_MUTE_PLAYER)); handled = true
+        }
+        if (ex.containsKey(BridgeContract.KEY_HIDE_FRIENDS_TAB)) {
+            cur = cur.copy(hideFriendsTab = ex.getBoolean(BridgeContract.KEY_HIDE_FRIENDS_TAB)); handled = true
+        }
+        if (ex.containsKey(BridgeContract.KEY_HIDE_MALL_TAB)) {
+            cur = cur.copy(hideMallTab = ex.getBoolean(BridgeContract.KEY_HIDE_MALL_TAB)); handled = true
+        }
+        if (ex.containsKey(BridgeContract.KEY_HIDE_PUBLISH_BUTTON)) {
+            cur = cur.copy(hidePublishButton = ex.getBoolean(BridgeContract.KEY_HIDE_PUBLISH_BUTTON)); handled = true
+        }
+        if (ex.containsKey(BridgeContract.KEY_HIDE_MESSAGES_TAB)) {
+            cur = cur.copy(hideMessagesTab = ex.getBoolean(BridgeContract.KEY_HIDE_MESSAGES_TAB)); handled = true
         }
         if (ex.containsKey(BridgeContract.KEY_SHOW_HINT)) {
             cur = cur.copy(showHint = ex.getBoolean(BridgeContract.KEY_SHOW_HINT)); handled = true

@@ -21,7 +21,12 @@ object BridgeContract {
 
     // Config keys
     const val KEY_MASTER_ENABLED = "master_enabled"
+    const val KEY_ALLOW_FOLLOW_TAB = "allow_follow_tab"
     const val KEY_MUTE_PLAYER = "mute_player"
+    const val KEY_HIDE_FRIENDS_TAB = "hide_friends_tab"
+    const val KEY_HIDE_MALL_TAB = "hide_mall_tab"
+    const val KEY_HIDE_PUBLISH_BUTTON = "hide_publish_button"
+    const val KEY_HIDE_MESSAGES_TAB = "hide_messages_tab"
     const val KEY_SHOW_HINT = "show_hint"
     const val KEY_CUSTOM_QUOTE = "custom_quote"
     const val KEY_SHOW_QUOTA_ON_OVERLAY = "show_quota_on_overlay"
@@ -75,7 +80,12 @@ object BridgeContract {
     fun configToBundle(config: ModuleConfig): Bundle = Bundle().apply {
         val c = config.sanitized()
         putBoolean(KEY_MASTER_ENABLED, c.masterEnabled)
+        putBoolean(KEY_ALLOW_FOLLOW_TAB, c.allowFollowTab)
         putBoolean(KEY_MUTE_PLAYER, c.mutePlayer)
+        putBoolean(KEY_HIDE_FRIENDS_TAB, c.hideFriendsTab)
+        putBoolean(KEY_HIDE_MALL_TAB, c.hideMallTab)
+        putBoolean(KEY_HIDE_PUBLISH_BUTTON, c.hidePublishButton)
+        putBoolean(KEY_HIDE_MESSAGES_TAB, c.hideMessagesTab)
         putBoolean(KEY_SHOW_HINT, c.showHint)
         putString(KEY_CUSTOM_QUOTE, c.customQuote)
         putBoolean(KEY_SHOW_QUOTA_ON_OVERLAY, c.showQuotaOnOverlay)
@@ -104,7 +114,12 @@ object BridgeContract {
 
     fun bundleToConfig(b: Bundle): ModuleConfig = ModuleConfig(
         masterEnabled = b.getBoolean(KEY_MASTER_ENABLED, ModuleConfig.DEFAULT_MASTER_ENABLED),
+        allowFollowTab = b.getBoolean(KEY_ALLOW_FOLLOW_TAB, ModuleConfig.DEFAULT_ALLOW_FOLLOW_TAB),
         mutePlayer = b.getBoolean(KEY_MUTE_PLAYER, ModuleConfig.DEFAULT_MUTE_PLAYER),
+        hideFriendsTab = b.getBoolean(KEY_HIDE_FRIENDS_TAB, ModuleConfig.DEFAULT_HIDE_FRIENDS_TAB),
+        hideMallTab = b.getBoolean(KEY_HIDE_MALL_TAB, ModuleConfig.DEFAULT_HIDE_MALL_TAB),
+        hidePublishButton = b.getBoolean(KEY_HIDE_PUBLISH_BUTTON, ModuleConfig.DEFAULT_HIDE_PUBLISH_BUTTON),
+        hideMessagesTab = b.getBoolean(KEY_HIDE_MESSAGES_TAB, ModuleConfig.DEFAULT_HIDE_MESSAGES_TAB),
         showHint = b.getBoolean(KEY_SHOW_HINT, ModuleConfig.DEFAULT_SHOW_HINT),
         customQuote = b.getString(KEY_CUSTOM_QUOTE, ModuleConfig.DEFAULT_QUOTE) ?: ModuleConfig.DEFAULT_QUOTE,
         showQuotaOnOverlay = b.getBoolean(KEY_SHOW_QUOTA_ON_OVERLAY, ModuleConfig.DEFAULT_SHOW_QUOTA_ON_OVERLAY),

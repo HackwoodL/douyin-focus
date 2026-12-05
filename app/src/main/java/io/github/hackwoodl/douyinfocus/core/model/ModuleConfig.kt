@@ -32,7 +32,15 @@ enum class FloatingPillMode(val id: String) {
 
 data class ModuleConfig(
     val masterEnabled: Boolean = DEFAULT_MASTER_ENABLED,
+    val allowFollowTab: Boolean = DEFAULT_ALLOW_FOLLOW_TAB,
     val mutePlayer: Boolean = DEFAULT_MUTE_PLAYER,
+
+    // 底部导航栏精简：默认全部关闭，永远保留「首页」与「我」
+    val hideFriendsTab: Boolean = DEFAULT_HIDE_FRIENDS_TAB,
+    val hideMallTab: Boolean = DEFAULT_HIDE_MALL_TAB,
+    val hidePublishButton: Boolean = DEFAULT_HIDE_PUBLISH_BUTTON,
+    val hideMessagesTab: Boolean = DEFAULT_HIDE_MESSAGES_TAB,
+
     val showHint: Boolean = DEFAULT_SHOW_HINT,
     val customQuote: String = DEFAULT_QUOTE,
     val showQuotaOnOverlay: Boolean = DEFAULT_SHOW_QUOTA_ON_OVERLAY,
@@ -60,6 +68,10 @@ data class ModuleConfig(
     val forceLockRequestedAtMs: Long = 0L,
     val configVersion: Long = 1L
 ) {
+    /** 永久屏蔽模式：开启后立刻覆写放风并彻底移除「刷一会儿」入口（默认关闭）。 */
+    val permanentBlockMode: Boolean
+        get() = !timerEnabled
+
     fun sanitized(): ModuleConfig {
         val safeMax = maxSessionMinutes.coerceIn(5, 180)
         val safeDefault = defaultSessionMinutes.coerceIn(1, safeMax)
@@ -83,7 +95,14 @@ data class ModuleConfig(
         const val LOG_TAG = "DouyinFocus"
 
         const val DEFAULT_MASTER_ENABLED = true
+        const val DEFAULT_ALLOW_FOLLOW_TAB = false
         const val DEFAULT_MUTE_PLAYER = true
+
+        const val DEFAULT_HIDE_FRIENDS_TAB = false
+        const val DEFAULT_HIDE_MALL_TAB = false
+        const val DEFAULT_HIDE_PUBLISH_BUTTON = false
+        const val DEFAULT_HIDE_MESSAGES_TAB = false
+
         const val DEFAULT_SHOW_HINT = false // 默认关闭提示语，极简纯黑留白
         const val DEFAULT_QUOTE = "打开抖音，本来想搜什么？"
         const val DEFAULT_SHOW_QUOTA_ON_OVERLAY = true

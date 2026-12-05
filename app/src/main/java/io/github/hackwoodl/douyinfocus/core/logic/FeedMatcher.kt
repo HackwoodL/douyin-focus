@@ -15,11 +15,12 @@ object FeedMatcher {
     }
 
     const val CATCHALL_KEY = "feed_catchall"
+    const val FEED_FOLLOWING_KEY = "feed_following"
 
     val FEED_FRAGMENT_RULES: List<FeedRule> = listOf(
         FeedRule("recommendfragment", "feed_recommend", "推荐"),
-        FeedRule("feedfollowfragment", "feed_following", "关注"),
-        FeedRule("followpagecontainer", "feed_following", "关注"),
+        FeedRule("feedfollowfragment", FEED_FOLLOWING_KEY, "关注"),
+        FeedRule("followpagecontainer", FEED_FOLLOWING_KEY, "关注"),
         FeedRule("nearby", "feed_nearby", "同城"),
         FeedRule("ecmall", "feed_mall", "商城"),
         FeedRule("shoppingmall", "feed_mall", "商城"),
@@ -70,6 +71,13 @@ object FeedMatcher {
     fun isContainerDenied(className: String): Boolean {
         val lower = className.lowercase()
         return CONTAINER_DENY_KEYWORDS.any { lower.contains(it) }
+    }
+
+    /** 识别抖音首页宿主 Activity（MainActivity / SplashActivity），排除子页面与私信独立主界面。 */
+    fun isMainHostActivityName(className: String): Boolean {
+        return className == "com.ss.android.ugc.aweme.main.MainActivity" ||
+            className == "com.ss.android.ugc.aweme.splash.SplashActivity" ||
+            className.endsWith(".main.MainActivity")
     }
 
     /**

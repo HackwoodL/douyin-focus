@@ -65,17 +65,17 @@ fun RulesTab(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 卡片 1：放风与冷静期核心规则
+        // 卡片 1：放风与冷静期核心规则（顶部置顶独立永久屏蔽模式开关）
         item {
             SectionCard(
                 title = s.sectionBrowseCooldownTitle,
                 subtitle = s.sectionBrowseCooldownSubtitle
             ) {
                 SwitchRow(
-                    title = s.toggleTimerTitle,
-                    subtitle = s.toggleTimerSubtitle,
-                    checked = config.timerEnabled,
-                    onCheckedChange = { onUpdateConfig(config.copy(timerEnabled = it)) }
+                    title = s.togglePermanentBlockTitle,
+                    subtitle = s.togglePermanentBlockSubtitle,
+                    checked = config.permanentBlockMode,
+                    onCheckedChange = { onUpdateConfig(config.copy(timerEnabled = !it)) }
                 )
 
                 AnimatedVisibility(visible = config.timerEnabled) {
@@ -301,12 +301,57 @@ fun RulesTab(
             }
         }
 
-        // 卡片 4：外观与行为 + 实时缩略预览
+        // 卡片 4：底部导航栏精简（默认全部关闭，永远保留首页与我）
+        item {
+            SectionCard(
+                title = s.sectionBottomBarTitle,
+                subtitle = s.sectionBottomBarSubtitle
+            ) {
+                SwitchRow(
+                    title = s.toggleHideFriendsTitle,
+                    subtitle = s.toggleHideFriendsSubtitle,
+                    checked = config.hideFriendsTab,
+                    onCheckedChange = { onUpdateConfig(config.copy(hideFriendsTab = it)) }
+                )
+
+                SwitchRow(
+                    title = s.toggleHideMallTitle,
+                    subtitle = s.toggleHideMallSubtitle,
+                    checked = config.hideMallTab,
+                    onCheckedChange = { onUpdateConfig(config.copy(hideMallTab = it)) }
+                )
+
+                SwitchRow(
+                    title = s.toggleHidePublishTitle,
+                    subtitle = s.toggleHidePublishSubtitle,
+                    checked = config.hidePublishButton,
+                    onCheckedChange = { onUpdateConfig(config.copy(hidePublishButton = it)) }
+                )
+
+                SwitchRow(
+                    title = s.toggleHideMessagesTitle,
+                    subtitle = s.toggleHideMessagesSubtitle,
+                    checked = config.hideMessagesTab,
+                    onCheckedChange = { onUpdateConfig(config.copy(hideMessagesTab = it)) }
+                )
+            }
+        }
+
+        // 卡片 5：屏蔽范围、显示与静音 + 实时缩略预览
         item {
             SectionCard(
                 title = s.sectionOverlayTitle,
                 subtitle = s.sectionOverlaySubtitle
             ) {
+                SwitchRow(
+                    title = s.toggleAllowFollowTitle,
+                    subtitle = s.toggleAllowFollowSubtitle,
+                    checked = config.allowFollowTab,
+                    onCheckedChange = { onUpdateConfig(config.copy(allowFollowTab = it)) }
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
                 SwitchRow(
                     title = s.toggleMuteTitle,
                     subtitle = s.toggleMuteSubtitle,

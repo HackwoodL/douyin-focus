@@ -27,7 +27,35 @@ class DisciplineEngineTest {
         assertEquals(FloatingPillMode.LAST_MINUTE, defaultConfig.floatingPillMode)
         assertFalse(defaultConfig.dailyLimitEnabled)
         assertFalse(defaultConfig.curfewEnabled)
+        assertFalse(defaultConfig.permanentBlockMode)
+        assertFalse(defaultConfig.allowFollowTab)
+        assertFalse(defaultConfig.hideFriendsTab)
+        assertFalse(defaultConfig.hideMallTab)
+        assertFalse(defaultConfig.hidePublishButton)
+        assertFalse(defaultConfig.hideMessagesTab)
         assertEquals(listOf(5, 10, 15), ModuleConfig.QUICK_DURATIONS_MIN)
+    }
+
+    @Test
+    fun permanentBlockModeImmediatelyOverridesActiveBreak() {
+        val nowWall = 1_700_000_000_000L
+        val nowMono = 200_000L
+        val today = DailyUsageRecord("2026-12-05")
+        val (snap, _) = DisciplineEngine.startSession(defaultConfig, 15, today, nowWall, nowMono)
+
+        // Turning on Permanent Block Mode (timerEnabled = false) while browsing must lock immediately
+        val permCfg = defaultConfig.copy(timerEnabled = false)
+        assertTrue(permCfg.permanentBlockMode)
+        val decision = DisciplineEngine.evaluateGate(
+            permCfg, snap, today,
+            nowWallMs = nowWall + 3 * 60_000L,
+            nowElapsedMs = nowMono + 3 * 60_000L,
+            minuteOfDay = 12 * 60
+        )
+        assertTrue(decision is GateDecision.Block)
+        val block = decision as GateDecision.Block
+        assertEquals(BlockReason.TIMER_DISABLED, block.reason)
+        assertFalse(block.canStartBrowse)
     }
 
     @Test

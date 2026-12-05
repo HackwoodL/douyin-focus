@@ -80,7 +80,11 @@ object HostBridgeClient {
                     config = newCfg
                     configLoaded = true
                     if (changed) {
-                        XLog.i("配置同步完成 ver=${newCfg.configVersion} master=${newCfg.masterEnabled} timer=${newCfg.timerEnabled} cooldown=${newCfg.cooldownMinutes}m")
+                        XLog.i(
+                            "配置同步完成 ver=${newCfg.configVersion} master=${newCfg.masterEnabled} " +
+                                "perm=${newCfg.permanentBlockMode} follow=${newCfg.allowFollowTab} " +
+                                "cooldown=${newCfg.cooldownMinutes}m"
+                        )
                     }
                 }
                 refreshTodayUsageLocked(ctx)

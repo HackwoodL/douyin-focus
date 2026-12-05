@@ -29,7 +29,12 @@ class LocalStore(context: Context) {
     @Synchronized
     fun readConfig(): ModuleConfig = ModuleConfig(
         masterEnabled = configPrefs.getBoolean(BridgeContract.KEY_MASTER_ENABLED, ModuleConfig.DEFAULT_MASTER_ENABLED),
+        allowFollowTab = configPrefs.getBoolean(BridgeContract.KEY_ALLOW_FOLLOW_TAB, ModuleConfig.DEFAULT_ALLOW_FOLLOW_TAB),
         mutePlayer = configPrefs.getBoolean(BridgeContract.KEY_MUTE_PLAYER, ModuleConfig.DEFAULT_MUTE_PLAYER),
+        hideFriendsTab = configPrefs.getBoolean(BridgeContract.KEY_HIDE_FRIENDS_TAB, ModuleConfig.DEFAULT_HIDE_FRIENDS_TAB),
+        hideMallTab = configPrefs.getBoolean(BridgeContract.KEY_HIDE_MALL_TAB, ModuleConfig.DEFAULT_HIDE_MALL_TAB),
+        hidePublishButton = configPrefs.getBoolean(BridgeContract.KEY_HIDE_PUBLISH_BUTTON, ModuleConfig.DEFAULT_HIDE_PUBLISH_BUTTON),
+        hideMessagesTab = configPrefs.getBoolean(BridgeContract.KEY_HIDE_MESSAGES_TAB, ModuleConfig.DEFAULT_HIDE_MESSAGES_TAB),
         showHint = configPrefs.getBoolean(BridgeContract.KEY_SHOW_HINT, ModuleConfig.DEFAULT_SHOW_HINT),
         customQuote = configPrefs.getString(BridgeContract.KEY_CUSTOM_QUOTE, ModuleConfig.DEFAULT_QUOTE) ?: ModuleConfig.DEFAULT_QUOTE,
         showQuotaOnOverlay = configPrefs.getBoolean(BridgeContract.KEY_SHOW_QUOTA_ON_OVERLAY, ModuleConfig.DEFAULT_SHOW_QUOTA_ON_OVERLAY),
@@ -65,7 +70,12 @@ class LocalStore(context: Context) {
         val clean = updated.sanitized().copy(configVersion = nextVersion)
         configPrefs.edit()
             .putBoolean(BridgeContract.KEY_MASTER_ENABLED, clean.masterEnabled)
+            .putBoolean(BridgeContract.KEY_ALLOW_FOLLOW_TAB, clean.allowFollowTab)
             .putBoolean(BridgeContract.KEY_MUTE_PLAYER, clean.mutePlayer)
+            .putBoolean(BridgeContract.KEY_HIDE_FRIENDS_TAB, clean.hideFriendsTab)
+            .putBoolean(BridgeContract.KEY_HIDE_MALL_TAB, clean.hideMallTab)
+            .putBoolean(BridgeContract.KEY_HIDE_PUBLISH_BUTTON, clean.hidePublishButton)
+            .putBoolean(BridgeContract.KEY_HIDE_MESSAGES_TAB, clean.hideMessagesTab)
             .putBoolean(BridgeContract.KEY_SHOW_HINT, clean.showHint)
             .putString(BridgeContract.KEY_CUSTOM_QUOTE, clean.customQuote)
             .putBoolean(BridgeContract.KEY_SHOW_QUOTA_ON_OVERLAY, clean.showQuotaOnOverlay)

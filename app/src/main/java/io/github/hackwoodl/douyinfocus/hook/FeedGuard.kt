@@ -17,6 +17,8 @@ import de.robv.android.xposed.XposedHelpers
 import io.github.hackwoodl.douyinfocus.XLog
 import io.github.hackwoodl.douyinfocus.core.i18n.AppStrings
 import io.github.hackwoodl.douyinfocus.core.logic.DisciplineEngine
+import io.github.hackwoodl.douyinfocus.core.logic.DouyinBottomBarMatcher
+import io.github.hackwoodl.douyinfocus.core.logic.DouyinFocusPolicy
 import io.github.hackwoodl.douyinfocus.core.logic.FeedMatcher
 import io.github.hackwoodl.douyinfocus.core.model.FloatingPillMode
 import io.github.hackwoodl.douyinfocus.core.model.GateDecision
@@ -26,18 +28,25 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 /**
- * 抖音首页信息流守卫：
- * - 挂载 Fragment 生命周期 Hook（onResume / onViewCreated）；
- * - 按 FeedMatcher 分类，配合 hasWindowFocus 焦点门控静音与 O(1) keeper 守护；
- * - 管理放风倒计时、里程碑提醒、悬浮微胶囊（支持点击提前结束）与热更新刷新。
+ * 抖音首页信息流与配置热同步总协调守卫：
+ * - 单一协调入口在 Activity#onResume 刷新 HostBridgeClient.refreshConfigIfNeeded()，
+ *   统一同步遮罩、关注放行、永久屏蔽与 DouyinBottomBarGuard，防止多守卫重复抢消费 configVersion；
+ * - 挂载 Fragment 生命周期（onResume / onViewCreated / setUserVisibleHint）与 FeedFragment#handlePageResume，
+ *   精准识别顶部「推荐 / 关注」水平滑动切换与「放行关注页」热切换；
+ * - 配合 TTPlayer Native JNI 三层焦点静音与放风自动续播，确保冷启动零漏音、非首页与放风丝滑恢复。
  */
-class FeedGuard(private val audioSilencer: AudioSilencer) {
+class FeedGuard(
+    private val audioSilencer: AudioSilencer,
+    private val bottomBarGuard: DouyinBottomBarGuard
+) {
 
     private val feedRoots = Collections.newSetFromMap(WeakHashMap<ViewGroup, Boolean>())
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val reminderCallbacks = ArrayList<Runnable>()
     @Volatile private var currentActivityRef: WeakReference<Activity>? = null
     @Volatile private var scheduledForBrowseUntil = 0L
+    @Volatile private var activeFeedKey: String? = null
+    @Volatile private var isMainHostForeground: Boolean = false
 
     private val overlayRenderer: OverlayRenderer by lazy {
         OverlayRenderer(
@@ -51,6 +60,11 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
 
     private val pillTickerRunnable = object : Runnable {
         override fun run() {
+            val cfg = HostBridgeClient.config
+            if (!cfg.masterEnabled || cfg.permanentBlockMode) {
+                overlayRenderer.removeFloatingPill()
+                return
+            }
             val nowWall = System.currentTimeMillis()
             val nowMono = SystemClock.elapsedRealtime()
             val left = DisciplineEngine.browseRemainingMs(HostBridgeClient.timerSnapshot, nowWall, nowMono)
@@ -58,7 +72,6 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
                 settleAndReblack(endedEarly = false)
                 return
             }
-            val cfg = HostBridgeClient.config
             val inLastMinute = left <= ModuleConfig.LAST_MINUTE_PILL_SECONDS * 1000L
             val inFinalWarning = left <= ModuleConfig.FINAL_WARNING_SECONDS * 1000L
             val shouldShowPill = when (cfg.floatingPillMode) {
@@ -81,6 +94,30 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
     }
 
     fun install(classLoader: ClassLoader) {
+        installActivityResumeCoordinator()
+        installFragmentHooks(classLoader)
+        installFeedFragmentPageResumeHook(classLoader)
+    }
+
+    private fun installActivityResumeCoordinator() {
+        try {
+            XposedBridge.hookAllMethods(Activity::class.java, "onResume", object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try {
+                        val act = param.thisObject as? Activity ?: return
+                        onActivityResumed(act)
+                    } catch (t: Throwable) {
+                        XLog.e("Activity#onResume 协调回调异常（已忽略）", t)
+                    }
+                }
+            })
+            XLog.i("已挂 Activity#onResume 统一配置热同步协调入口")
+        } catch (t: Throwable) {
+            XLog.e("挂载 Activity#onResume 失败", t)
+        }
+    }
+
+    private fun installFragmentHooks(classLoader: ClassLoader) {
         for (clazzName in HookAnchors.FRAGMENT_BASE_CLASSES) {
             val fragClass = XposedHelpers.findClassIfExists(clazzName, classLoader) ?: continue
             for (method in HookAnchors.FRAGMENT_LIFECYCLE_METHODS) {
@@ -100,6 +137,135 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
                     XLog.e("挂载 $clazzName#$method 失败", t)
                 }
             }
+
+            try {
+                XposedBridge.hookAllMethods(fragClass, "setUserVisibleHint", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        try {
+                            val visible = param.args?.firstOrNull() as? Boolean ?: return
+                            if (visible) {
+                                onFragmentBecameVisible(param.thisObject, "setUserVisibleHint")
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                })
+                XLog.i("已挂 Fragment#setUserVisibleHint 切换 Hook")
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun installFeedFragmentPageResumeHook(classLoader: ClassLoader) {
+        val feedFragCls = XposedHelpers.findClassIfExists(HookAnchors.FEED_FRAGMENT_BASE_CLASS, classLoader) ?: return
+        try {
+            XposedBridge.hookAllMethods(feedFragCls, "handlePageResume", object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try {
+                        val resumed = param.args?.firstOrNull() as? Boolean ?: true
+                        if (resumed) {
+                            onFragmentBecameVisible(param.thisObject, "handlePageResume")
+                        }
+                    } catch (_: Throwable) {}
+                }
+            })
+            XLog.i("已挂 FeedFragment#handlePageResume 顶栏切换 Hook")
+        } catch (_: Throwable) {}
+    }
+
+    private fun onActivityResumed(activity: Activity) {
+        currentActivityRef = WeakReference(activity)
+        HostBridgeClient.attachContext(activity)
+
+        val prevConfig = HostBridgeClient.config
+        val configChanged = HostBridgeClient.refreshConfigIfNeeded()
+        val newConfig = HostBridgeClient.config
+        settleIfExpiredUnsettled()
+        applyForceLockIfRequested()
+
+        val isMain = FeedMatcher.isMainHostActivityName(activity.javaClass.name)
+        isMainHostForeground = isMain
+
+        if (isMain) {
+            bottomBarGuard.syncForActivity(activity)
+        } else {
+            // 切入搜索页、视频详情页、私信独立 Activity 等非首页界面，立刻恢复正常出声
+            audioSilencer.setMuted(false)
+        }
+
+        if (configChanged) {
+            refreshAllTrackedRoots(forceMuteCheck = isMain)
+            val turnedOffMaster = prevConfig.masterEnabled && !newConfig.masterEnabled
+            val newlyAllowedFollow = !prevConfig.allowFollowTab && newConfig.allowFollowTab &&
+                activeFeedKey == FeedMatcher.FEED_FOLLOWING_KEY
+            if (isMain && (turnedOffMaster || newlyAllowedFollow)) {
+                audioSilencer.setMuted(false, force = true)
+                audioSilencer.resumePausedEngines()
+            }
+            if (newConfig.permanentBlockMode && !prevConfig.permanentBlockMode) {
+                cancelScheduledTimers()
+                overlayRenderer.removeFloatingPill()
+            }
+        }
+    }
+
+    /** 底部 Tab 切换回调（由 DouyinBottomBarGuard 实时通知）。 */
+    fun onBottomTabChanged(tabTag: String) {
+        if (!HostBridgeClient.config.masterEnabled) {
+            audioSilencer.setMuted(false)
+            return
+        }
+        val isFeedContainer = DouyinBottomBarMatcher.isFeedBottomTabTag(tabTag)
+        if (!isFeedContainer) {
+            // 切到「消息」或「我」，立刻解除静音
+            audioSilencer.setMuted(false, force = true)
+            return
+        }
+        // 切回首页 / 朋友 / 商城时立即按当前策略重算遮罩与静音
+        refreshAllTrackedRoots(forceMuteCheck = true)
+    }
+
+    private fun onFragmentBecameVisible(fragment: Any?, source: String) {
+        if (fragment == null) return
+        val root = (try {
+            XposedHelpers.callMethod(fragment, "getView") as? View
+        } catch (_: Throwable) {
+            null
+        }) as? ViewGroup ?: return
+
+        HostBridgeClient.attachContext(root.context)
+        val configChanged = HostBridgeClient.refreshConfigIfNeeded()
+        settleIfExpiredUnsettled()
+        applyForceLockIfRequested()
+        if (configChanged) {
+            bottomBarGuard.syncTracked()
+            refreshAllTrackedRoots(forceMuteCheck = true)
+        }
+
+        val config = HostBridgeClient.config
+        if (!config.masterEnabled) {
+            audioSilencer.setMuted(false)
+            overlayRenderer.removeOverlay(root)
+            overlayRenderer.removeFloatingPill()
+            return
+        }
+
+        val match = classifyFragment(fragment, root)
+        when (match) {
+            is FeedMatcher.MatchResult.Excluded -> {
+                audioSilencer.setMuted(false, force = true)
+            }
+            is FeedMatcher.MatchResult.NonFeed -> return
+            is FeedMatcher.MatchResult.Feed -> {
+                activeFeedKey = match.feedKey
+                try { root.setTag(HookAnchors.KEY_FEED_KEY, match.feedKey) } catch (_: Throwable) {}
+                attachKeeper(root)
+                applyDecisionToRoot(
+                    root = root,
+                    feedKey = match.feedKey,
+                    isForegroundEvent = true,
+                    feedLabel = match.label,
+                    fragName = "${fragment.javaClass.name}#$source"
+                )
+            }
         }
     }
 
@@ -116,37 +282,29 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
         settleIfExpiredUnsettled()
         applyForceLockIfRequested()
 
-        val isResume = method == "onResume"
-        try {
-            (XposedHelpers.callMethod(fragment, "getActivity") as? Activity)?.let {
-                currentActivityRef = WeakReference(it)
-            }
-        } catch (_: Throwable) {}
+        val act = try { XposedHelpers.callMethod(fragment, "getActivity") as? Activity } catch (_: Throwable) { null }
+        if (act != null) {
+            currentActivityRef = WeakReference(act)
+            isMainHostForeground = FeedMatcher.isMainHostActivityName(act.javaClass.name)
+        }
 
         if (configChanged) {
-            refreshAllTrackedRoots()
+            bottomBarGuard.syncForActivity(act)
+            refreshAllTrackedRoots(forceMuteCheck = isMainHostForeground)
         }
 
         val config = HostBridgeClient.config
         if (!config.masterEnabled) {
-            if (isResume) audioSilencer.setMuted(false)
+            if (method == "onResume") audioSilencer.setMuted(false)
             overlayRenderer.removeOverlay(root)
             overlayRenderer.removeFloatingPill()
             return
         }
 
+        val userVisibleHint = readUserVisibleHint(fragment)
+        val isResume = method == "onResume" && userVisibleHint
         val fragName = fragment.javaClass.name
-        val isUnderHome = if (fragName.lowercase().contains("photos")) isUnderHomeContainer(fragment) else false
-        val initialMatch = FeedMatcher.classify(fragName, isUnderHomeContainer = isUnderHome, hasVideoMarker = false)
-        val match = if (initialMatch is FeedMatcher.MatchResult.NonFeed && !FeedMatcher.isContainerDenied(fragName)) {
-            if (treeHasVideoMarker(root, 0)) {
-                FeedMatcher.MatchResult.Feed(FeedMatcher.CATCHALL_KEY, "视频流")
-            } else {
-                initialMatch
-            }
-        } else {
-            initialMatch
-        }
+        val match = classifyFragment(fragment, root)
 
         DiagnosticCollector.maybeDump(root, fragName, method, match)
 
@@ -157,20 +315,65 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
             }
             is FeedMatcher.MatchResult.NonFeed -> return
             is FeedMatcher.MatchResult.Feed -> {
+                if (isResume) {
+                    activeFeedKey = match.feedKey
+                }
                 try { root.setTag(HookAnchors.KEY_FEED_KEY, match.feedKey) } catch (_: Throwable) {}
                 attachKeeper(root)
-                applyDecisionToRoot(root, isForegroundEvent = isResume, feedLabel = match.label, fragName = fragName)
+                applyDecisionToRoot(
+                    root = root,
+                    feedKey = match.feedKey,
+                    isForegroundEvent = isResume,
+                    feedLabel = match.label,
+                    fragName = fragName
+                )
             }
         }
     }
 
+    private fun classifyFragment(fragment: Any, root: ViewGroup): FeedMatcher.MatchResult {
+        val fragName = fragment.javaClass.name
+        val isUnderHome = if (fragName.lowercase().contains("photos")) isUnderHomeContainer(fragment) else false
+        val initialMatch = FeedMatcher.classify(fragName, isUnderHomeContainer = isUnderHome, hasVideoMarker = false)
+        return if (initialMatch is FeedMatcher.MatchResult.NonFeed && !FeedMatcher.isContainerDenied(fragName)) {
+            if (treeHasVideoMarker(root, 0)) {
+                FeedMatcher.MatchResult.Feed(FeedMatcher.CATCHALL_KEY, "视频流")
+            } else {
+                initialMatch
+            }
+        } else {
+            initialMatch
+        }
+    }
+
+    private fun readUserVisibleHint(fragment: Any): Boolean = try {
+        @Suppress("DEPRECATION")
+        (XposedHelpers.callMethod(fragment, "getUserVisibleHint") as? Boolean) ?: true
+    } catch (_: Throwable) {
+        true
+    }
+
     private fun applyDecisionToRoot(
         root: ViewGroup,
+        feedKey: String?,
         isForegroundEvent: Boolean,
         feedLabel: String? = null,
         fragName: String? = null
     ) {
         val config = HostBridgeClient.config
+
+        // 开启「放行关注页」时，关注流免遮罩免静音
+        if (!DouyinFocusPolicy.shouldShieldFeed(feedKey, config)) {
+            overlayRenderer.removeOverlay(root)
+            setSurfacesVisibility(root, invisible = false)
+            if (isForegroundEvent) {
+                val wasMuted = audioSilencer.muteAll
+                audioSilencer.setMuted(false, force = true)
+                if (wasMuted) audioSilencer.resumePausedEngines()
+            }
+            return
+        }
+
         val decision = evaluateNow()
         when (decision) {
             is GateDecision.Allow -> {
@@ -185,16 +388,15 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
             }
             is GateDecision.Block -> {
                 overlayRenderer.removeFloatingPill()
-                if (isForegroundEvent && config.mutePlayer) {
-                    audioSilencer.setMuted(true)
-                } else if (isForegroundEvent && !config.mutePlayer) {
-                    audioSilencer.setMuted(false)
+                val inFeedTab = bottomBarGuard.isCurrentTabFeedContainer(currentActivityRef?.get())
+                if (isForegroundEvent && inFeedTab) {
+                    audioSilencer.setMuted(config.mutePlayer)
                 }
                 val rebuilt = overlayRenderer.ensureOverlay(root, config, decision)
                 if (rebuilt && config.mutePlayer) {
                     setSurfacesVisibility(root, invisible = true)
                 }
-                if (isForegroundEvent) {
+                if (isForegroundEvent && inFeedTab) {
                     HostBridgeClient.reportInterceptIfDue()
                     if (config.diagnosticEnabled && feedLabel != null) {
                         XLog.d("已屏蔽 feed=$feedLabel reason=${decision.reason} frag=$fragName")
@@ -270,6 +472,8 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
             overlayRenderer.removeOverlay(r)
             setSurfacesVisibility(r, invisible = false)
         }
+        // 放风开始后自动续播被静音器暂停的视频，无需用户手动滑动
+        audioSilencer.resumePausedEngines()
 
         scheduledForBrowseUntil = 0L
         ensureBrowseTimersScheduled()
@@ -321,9 +525,15 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
         val cfg = HostBridgeClient.config
         val decision = evaluateNow()
         val roots = snapshotRoots()
+        val inFeedTab = bottomBarGuard.isCurrentTabFeedContainer(currentActivityRef?.get())
+        val activeFeedAllowed = !DouyinFocusPolicy.shouldShieldFeed(activeFeedKey, cfg)
+        var shouldMuteNow = false
+
         for (r in roots) {
             try {
-                if (!cfg.masterEnabled || decision is GateDecision.Allow) {
+                val rootFeedKey = r.getTag(HookAnchors.KEY_FEED_KEY) as? String
+                val rootAllowedByFollow = !DouyinFocusPolicy.shouldShieldFeed(rootFeedKey, cfg)
+                if (!cfg.masterEnabled || decision is GateDecision.Allow || rootAllowedByFollow) {
                     overlayRenderer.removeOverlay(r)
                     setSurfacesVisibility(r, invisible = false)
                 } else if (decision is GateDecision.Block) {
@@ -331,14 +541,17 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
                     if (rebuilt && cfg.mutePlayer) {
                         setSurfacesVisibility(r, invisible = true)
                     }
-                    if ((forceMuteCheck || r.hasWindowFocus()) && cfg.mutePlayer) {
-                        audioSilencer.setMuted(true, force = forceMuteCheck)
+                    if (inFeedTab && !activeFeedAllowed && (forceMuteCheck || r.hasWindowFocus()) && cfg.mutePlayer) {
+                        shouldMuteNow = true
                     }
                 }
             } catch (_: Throwable) {}
         }
-        if (!cfg.masterEnabled || decision is GateDecision.Allow) {
+
+        if (!cfg.masterEnabled || decision is GateDecision.Allow || !inFeedTab || activeFeedAllowed || !cfg.mutePlayer) {
             audioSilencer.setMuted(false)
+        } else if (shouldMuteNow) {
+            audioSilencer.setMuted(true, force = forceMuteCheck)
         }
     }
 
@@ -396,7 +609,8 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
             val listener = ViewTreeObserver.OnGlobalLayoutListener {
                 try {
                     val cfg = HostBridgeClient.config
-                    if (!cfg.masterEnabled) {
+                    val rootFeedKey = root.getTag(HookAnchors.KEY_FEED_KEY) as? String
+                    if (!cfg.masterEnabled || !DouyinFocusPolicy.shouldShieldFeed(rootFeedKey, cfg)) {
                         overlayRenderer.removeOverlay(root)
                         setSurfacesVisibility(root, invisible = false)
                         return@OnGlobalLayoutListener
@@ -408,7 +622,9 @@ class FeedGuard(private val audioSilencer: AudioSilencer) {
                             if (rebuilt && cfg.mutePlayer) {
                                 setSurfacesVisibility(root, invisible = true)
                             }
-                            if (root.hasWindowFocus()) {
+                            val inFeedTab = bottomBarGuard.isCurrentTabFeedContainer(currentActivityRef?.get())
+                            val activeFeedAllowed = !DouyinFocusPolicy.shouldShieldFeed(activeFeedKey, cfg)
+                            if (root.hasWindowFocus() && inFeedTab && !activeFeedAllowed) {
                                 audioSilencer.setMuted(cfg.mutePlayer)
                             }
                         }

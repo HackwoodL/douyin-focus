@@ -50,6 +50,7 @@ fun HomeTab(
     installedDouyinVersion: String?,
     nowWallMs: Long,
     onToggleMaster: (Boolean) -> Unit,
+    onTogglePermanentBlock: (Boolean) -> Unit,
     onEndBrowseEarly: () -> Unit,
     onOpenDouyin: () -> Unit,
     onGoRules: () -> Unit,
@@ -186,6 +187,7 @@ fun HomeTab(
                     // 当前自律运行态胶囊
                     val stateBadge = when {
                         !config.masterEnabled -> s.statePaused
+                        config.permanentBlockMode -> s.stateHardcore
                         gateDecision is GateDecision.Allow && gateDecision.isFromTimer ->
                             s.stateBrowsing(TimeFormatter.formatCountdown(gateDecision.browseRemainingMs))
                         gateDecision is GateDecision.Block && gateDecision.reason == BlockReason.COOLDOWN ->
@@ -195,7 +197,6 @@ fun HomeTab(
                         gateDecision is GateDecision.Block &&
                             (gateDecision.reason == BlockReason.DAILY_MINUTES_EXCEEDED || gateDecision.reason == BlockReason.DAILY_SESSIONS_EXCEEDED) ->
                             s.stateDailyQuotaExhausted
-                        !config.timerEnabled -> s.stateHardcore
                         config.cooldownMinutes > 0 ->
                             s.stateDefaultRule(config.defaultSessionMinutes, s.formatDuration(config.cooldownMinutes))
                         else -> s.stateDefaultRuleNoCooldown(config.defaultSessionMinutes)
@@ -243,6 +244,35 @@ fun HomeTab(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // 2.5 独立醒目的「永久屏蔽模式」快捷开关卡片（默认关闭）
+        if (config.masterEnabled) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (config.permanentBlockMode) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                    ) {
+                        SwitchRow(
+                            title = s.togglePermanentBlockTitle,
+                            subtitle = s.togglePermanentBlockSubtitle,
+                            checked = config.permanentBlockMode,
+                            onCheckedChange = onTogglePermanentBlock
+                        )
                     }
                 }
             }

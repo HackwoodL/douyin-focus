@@ -216,18 +216,24 @@ fun OverlayMockCard(
             }
         }
 
-        // 模拟抖音底部导航栏（保留消息与我）
+        // 模拟抖音底部导航栏（实时预览底栏精简，永远保留首页与我）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFF0A0A0A))
                 .padding(horizontal = 22.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             Text(s.mockNavHome, color = Color(0xFFFFFFFF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(s.mockNavFriends, color = Color(0x88FFFFFF), fontSize = 11.sp)
-            Text("+", color = Color(0xCCFFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(s.mockNavInbox, color = Color(0xCCFFFFFF), fontSize = 11.sp)
+            if (!config.hideFriendsTab) {
+                Text(s.mockNavFriends, color = Color(0x88FFFFFF), fontSize = 11.sp)
+            }
+            if (!config.hidePublishButton) {
+                Text("+", color = Color(0xCCFFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            if (!config.hideMessagesTab) {
+                Text(s.mockNavInbox, color = Color(0xCCFFFFFF), fontSize = 11.sp)
+            }
             Text(s.mockNavMe, color = Color(0xCCFFFFFF), fontSize = 11.sp)
         }
     }
