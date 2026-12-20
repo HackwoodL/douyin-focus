@@ -15,7 +15,7 @@ An LSPosed / Xposed self-discipline module for Douyin. Blocks passive recommenda
 - **Pure-Black Shield & Zero-Leak Mute**: Locally blacks out passive home feeds with an optional hot-toggleable Following allowlist (off by default). Tri-layer muting (`TTPlayer` JNI + `TTVideoEngine` + `AudioTrack`) stops cold-start leaks and resumes paused playback automatically on break.
 - **Timed Breaks / Permanent Block**: Default 15 min break (30 min default custom cap) followed by 2h mandatory cooldown with one-tap early lock, or turn on Permanent Block Mode to lock immediately and remove break access.
 - **Optional Limits & Bottom-Bar Cleanup**: Daily quota cap, scheduled curfew, and independent toggles to hide Friends / Mall / `+` / Messages tabs (all off by default; Home and Me are always kept, and hiding the active tab switches back to Home).
-- **Native Experience**: Material 3 UI, EN/ZH switching, and live hot-sync with zero restarts.
+- **Native Experience & Configurable Logging**: Material 3 UI, EN/ZH switching, zero-autostart live config sync via LSPosed `XSharedPreferences`, and configurable logging policy (Off / Errors only / Verbose with entry cap).
 
 ## Usage
 

@@ -21,6 +21,8 @@ import io.github.hackwoodl.douyinfocus.core.logic.DisciplineEngine
 import io.github.hackwoodl.douyinfocus.core.logic.DouyinBottomBarMatcher
 import io.github.hackwoodl.douyinfocus.core.logic.DouyinFocusPolicy
 import io.github.hackwoodl.douyinfocus.core.logic.FeedMatcher
+import io.github.hackwoodl.douyinfocus.core.logic.TimeFormatter
+import io.github.hackwoodl.douyinfocus.core.model.BlockReason
 import io.github.hackwoodl.douyinfocus.core.model.FloatingPillMode
 import io.github.hackwoodl.douyinfocus.core.model.GateDecision
 import io.github.hackwoodl.douyinfocus.core.model.ModuleConfig
@@ -193,8 +195,9 @@ class FeedGuard(
         HostBridgeClient.attachContext(activity)
 
         val prevConfig = HostBridgeClient.config
-        val configChanged = HostBridgeClient.refreshConfigIfNeeded()
+        val configChanged = HostBridgeClient.refreshConfigIfNeeded(bypassThrottle = true)
         val newConfig = HostBridgeClient.config
+        HostBridgeClient.reportHeartbeatIfNeeded()
         settleIfExpiredUnsettled()
         applyForceLockIfRequested()
 
@@ -491,7 +494,23 @@ class FeedGuard(
     }
 
     private fun startBrowseSession(requestedMinutes: Int, context: Context) {
+        HostBridgeClient.refreshConfigIfNeeded(bypassThrottle = true)
+        settleIfExpiredUnsettled()
+        applyForceLockIfRequested()
         val cfg = HostBridgeClient.config
+        val s = AppStrings.of(cfg.language)
+        val latestDecision = evaluateNow()
+        if (latestDecision is GateDecision.Block && latestDecision.reason != BlockReason.READY_TO_BROWSE) {
+            refreshAllTrackedRoots(forceMuteCheck = true)
+            when (latestDecision.reason) {
+                BlockReason.COOLDOWN -> toast(context, s.toastCooldownWait(TimeFormatter.formatCountdown(latestDecision.cooldownRemainingMs)))
+                BlockReason.CURFEW -> toast(context, s.toastCurfewActive(latestDecision.curfewWindowText ?: ""))
+                BlockReason.DAILY_MINUTES_EXCEEDED -> toast(context, s.toastDailyMinFull)
+                BlockReason.DAILY_SESSIONS_EXCEEDED -> toast(context, s.toastDailySessFull)
+                else -> {}
+            }
+            return
+        }
         val nowWall = System.currentTimeMillis()
         val nowMono = SystemClock.elapsedRealtime()
         val (snapshot, granted) = DisciplineEngine.startSession(
@@ -514,7 +533,6 @@ class FeedGuard(
 
         scheduledForBrowseUntil = 0L
         ensureBrowseTimersScheduled()
-        val s = AppStrings.of(cfg.language)
         val cdText = s.formatDuration(cfg.cooldownMinutes)
         val msg = if (cfg.cooldownMinutes > 0) {
             s.toastBrowseStartWithCooldown(granted, cdText)

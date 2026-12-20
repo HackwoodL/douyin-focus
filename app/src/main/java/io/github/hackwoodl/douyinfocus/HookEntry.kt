@@ -7,6 +7,7 @@ import io.github.hackwoodl.douyinfocus.core.model.ModuleConfig
 import io.github.hackwoodl.douyinfocus.hook.AudioSilencer
 import io.github.hackwoodl.douyinfocus.hook.DouyinBottomBarGuard
 import io.github.hackwoodl.douyinfocus.hook.FeedGuard
+import io.github.hackwoodl.douyinfocus.hook.HostBridgeClient
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -31,6 +32,8 @@ class HookEntry : IXposedHookLoadPackage {
         }
 
         try {
+            // 优先通过 LSPosed XSharedPreferences 预加载配置并立即应用日志策略（零 IPC、零自启动）
+            HostBridgeClient.preloadConfig()
             XLog.i("DouyinFocus v${BuildConfig.VERSION_NAME} 注入抖音主进程 pid=${Process.myPid()}")
             bottomBarGuard.onTabSelectionChanged = { tabTag ->
                 feedGuard.onBottomTabChanged(tabTag)

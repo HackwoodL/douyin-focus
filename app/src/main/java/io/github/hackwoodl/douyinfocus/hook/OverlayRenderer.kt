@@ -377,6 +377,7 @@ class OverlayRenderer(
 
     private fun onActionPillClicked(view: View) {
         try {
+            HostBridgeClient.refreshConfigIfNeeded(bypassThrottle = true)
             val cfg = HostBridgeClient.config
             val s = AppStrings.of(cfg.language)
             val decision = evaluateCurrentGate()
